@@ -1,0 +1,49 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as authClient from './api/authClient';
+import { App } from './App';
+
+function fakeJwt(payload: Record<string, unknown>): string {
+  const base64Url = (input: string) =>
+    btoa(input).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${base64Url(JSON.stringify({ alg: 'HS256' }))}.${base64Url(JSON.stringify(payload))}.sig`;
+}
+
+describe('App', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('sin sesión, entrar a "/" redirige al login', () => {
+    render(<App initialPath="/" />);
+
+    expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+  });
+
+  it('flujo completo: login -> dashboard -> logout -> vuelve a login', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'SUPERADMIN', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    vi.spyOn(authClient, 'logout').mockResolvedValue(undefined);
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'super@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+
+    await waitFor(() => expect(screen.getByText('Rol: SUPERADMIN')).toBeInTheDocument());
+    expect(screen.getByText(/gestión de administradores/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /cerrar sesión/i }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument(),
+    );
+  });
+});

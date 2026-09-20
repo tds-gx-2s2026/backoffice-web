@@ -1,0 +1,63 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
+import type { Session } from '../auth/AuthContext';
+import { DashboardPage } from './DashboardPage';
+
+function renderDashboard(session: Session) {
+  return render(
+    <AuthContextTestProvider session={session}>
+      <DashboardPage />
+    </AuthContextTestProvider>,
+  );
+}
+
+describe('DashboardPage', () => {
+  it('muestra el rol de la sesión activa', () => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role: 'MODERATOR', sid: 's1' },
+    });
+
+    expect(screen.getByText(/moderator/i)).toBeInTheDocument();
+  });
+
+  it('MODERATOR no ve la gestión de administradores', () => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role: 'MODERATOR', sid: 's1' },
+    });
+
+    expect(screen.queryByText(/gestión de administradores/i)).not.toBeInTheDocument();
+  });
+
+  it('SUPERADMIN sí ve la gestión de administradores', () => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' },
+    });
+
+    expect(screen.getByText(/gestión de administradores/i)).toBeInTheDocument();
+  });
+
+  it('el botón de cerrar sesión invoca logout del contexto', async () => {
+    const onLogout = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <AuthContextTestProvider
+        session={{ accessToken: 'a', refreshToken: 'r', claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' } }}
+        onLogout={onLogout}
+      >
+        <DashboardPage />
+      </AuthContextTestProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /cerrar sesión/i }));
+
+    expect(onLogout).toHaveBeenCalledOnce();
+  });
+});
