@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AdminLoginError } from '../api/authClient';
+import { AdminLoginError, GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/AuthContext';
 
 export function LoginPage() {
@@ -51,6 +51,15 @@ export function LoginPage() {
         setLocked(isLockedResponse);
         setLockedUntil(isLockedResponse && stillInFuture ? caught.lockedUntil! : null);
         setError(caught.message);
+      } else if (caught instanceof GatewayConfigError) {
+        // Un error de config no se arregla reintentando: hay que distinguirlo
+        // de una caída del Gateway o de un rechazo de CORS, y dejar rastro en
+        // la consola para que sea diagnosticable desde el navegador.
+        console.error('[backoffice] configuración de la entrada pública inválida:', caught);
+        setError(
+          'El Backoffice está mal configurado y no puede contactar al Gateway. ' +
+            'Avisale al equipo: reintentar no lo va a resolver.',
+        );
       } else {
         setError('No se pudo conectar con el servidor. Intentá de nuevo.');
       }

@@ -6,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { adminLogin, logout as apiLogout } from '../api/authClient';
+import { GatewayConfigError, adminLogin, logout as apiLogout } from '../api/authClient';
 import { decodeAccessToken, type AccessTokenClaims } from './jwt';
 
 export interface Session {
@@ -36,9 +36,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     if (session) {
-      await apiLogout(session.accessToken).catch(() => {
+      await apiLogout(session.accessToken).catch((caught: unknown) => {
         // el logout es best-effort del lado del cliente: la sesión en memoria
-        // se limpia igual aunque el backend no responda.
+        // se limpia igual aunque el backend no responda. Un error de config es
+        // la excepción: no se reintenta nunca, así que al menos se registra
+        // para no perder que la revocación no se llegó a pedir.
+        if (caught instanceof GatewayConfigError) {
+          console.error('[backoffice] logout no llegó al Gateway:', caught);
+        }
       });
     }
     setSession(null);

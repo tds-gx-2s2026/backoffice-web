@@ -1,4 +1,18 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
+import { resolveIdentityBase } from './gatewayBase';
+
+export { GatewayConfigError } from './gatewayBase';
+
+function identityBase(): string {
+  // Se resuelve en cada llamada y no a nivel de módulo por dos razones: los
+  // valores de import.meta.env son constantes inlineadas en build (no hay nada
+  // que memorizar), y así vi.stubEnv puede reconfigurarlos por test sin
+  // resetear el módulo. Las propiedades se pasan explícitas para que Vite las
+  // reemplace de forma estática.
+  return resolveIdentityBase({
+    VITE_GATEWAY_URL: import.meta.env.VITE_GATEWAY_URL,
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  });
+}
 
 export interface TokenPair {
   accessToken: string;
@@ -21,7 +35,7 @@ export class AdminLoginError extends Error {
 }
 
 export async function adminLogin(identifier: string, password: string): Promise<TokenPair> {
-  const response = await fetch(`${API_BASE_URL}/auth/admin/login`, {
+  const response = await fetch(`${identityBase()}/auth/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, password }),
@@ -40,7 +54,7 @@ export async function adminLogin(identifier: string, password: string): Promise<
 }
 
 export async function logout(accessToken: string): Promise<void> {
-  await fetch(`${API_BASE_URL}/auth/logout`, {
+  await fetch(`${identityBase()}/auth/logout`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
   });
