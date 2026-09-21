@@ -1,0 +1,31 @@
+import { useAuth } from '../auth/AuthContext';
+
+export function DashboardPage() {
+  const { session, logout } = useAuth();
+
+  // Guardia defensiva: en la app real esta pantalla siempre está detrás de
+  // ProtectedRoute, así que session nunca debería ser null acá.
+  if (!session) {
+    return null;
+  }
+
+  const isSuperAdmin = session.claims.role === 'SUPERADMIN';
+
+  return (
+    <main>
+      <header>
+        <h1>Backoffice</h1>
+        <p>Rol: {session.claims.role}</p>
+        <button type="button" onClick={() => void logout()}>
+          Cerrar sesión
+        </button>
+      </header>
+      <nav>
+        <ul>
+          <li>Moderación (próximamente)</li>
+          {isSuperAdmin && <li>Gestión de administradores (próximamente)</li>}
+        </ul>
+      </nav>
+    </main>
+  );
+}
