@@ -120,6 +120,22 @@ describe('LoginPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('un error de configuración muestra un mensaje distinto al de conexión', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
+      new authClient.GatewayConfigError('VITE_GATEWAY_URL debe ser una URL HTTP(S) terminada en /api.'),
+    );
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await submitForm(user, 'mod@udesa.edu.ar', 'Password123');
+
+    // Reintentar no lo arregla: el mensaje no puede ser el genérico de red.
+    expect(await screen.findByRole('alert')).toHaveTextContent(/mal configurado/i);
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/intentá de nuevo/i);
+    expect(consoleError).toHaveBeenCalled();
+  });
+
   it('mientras carga muestra estado de loading y deshabilita el botón', async () => {
     let resolveLogin: (value: authClient.TokenPair) => void = () => {};
     vi.spyOn(authClient, 'adminLogin').mockReturnValue(

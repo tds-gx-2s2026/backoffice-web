@@ -38,4 +38,9 @@ jobs:
         run: npm run test
 
       - name: Build
+        # El build valida la entrada pública (#202) y falla si no está
+        # configurada. En CI se pasa un valor de placeholder; el pipeline de
+        # deploy tiene que pasar el origen público real del entorno.
+        env:
+          VITE_GATEWAY_URL: http://localhost:8088/api
         run: npm run build

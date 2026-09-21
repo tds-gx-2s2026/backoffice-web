@@ -1,14 +1,17 @@
+import { resolveIdentityBase } from './gatewayBase';
+
+export { GatewayConfigError } from './gatewayBase';
+
 function identityBase(): string {
-  const gateway = import.meta.env.VITE_GATEWAY_URL;
-  if (!gateway) return (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
-  const base = gateway.replace(/\/+$/, '');
-  try {
-    const url = new URL(base);
-    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/api' || url.search || url.hash || url.username || url.password) throw new Error();
-  } catch {
-    throw new Error('VITE_GATEWAY_URL debe ser una URL HTTP(S) terminada en /api.');
-  }
-  return `${base}/identity`;
+  // Se resuelve en cada llamada y no a nivel de módulo por dos razones: los
+  // valores de import.meta.env son constantes inlineadas en build (no hay nada
+  // que memorizar), y así vi.stubEnv puede reconfigurarlos por test sin
+  // resetear el módulo. Las propiedades se pasan explícitas para que Vite las
+  // reemplace de forma estática.
+  return resolveIdentityBase({
+    VITE_GATEWAY_URL: import.meta.env.VITE_GATEWAY_URL,
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  });
 }
 
 export interface TokenPair {
