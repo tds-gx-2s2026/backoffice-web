@@ -1,4 +1,15 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080';
+function identityBase(): string {
+  const gateway = import.meta.env.VITE_GATEWAY_URL;
+  if (!gateway) return (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080').replace(/\/+$/, '');
+  const base = gateway.replace(/\/+$/, '');
+  try {
+    const url = new URL(base);
+    if (!['http:', 'https:'].includes(url.protocol) || url.pathname !== '/api' || url.search || url.hash || url.username || url.password) throw new Error();
+  } catch {
+    throw new Error('VITE_GATEWAY_URL debe ser una URL HTTP(S) terminada en /api.');
+  }
+  return `${base}/identity`;
+}
 
 export interface TokenPair {
   accessToken: string;
@@ -21,7 +32,7 @@ export class AdminLoginError extends Error {
 }
 
 export async function adminLogin(identifier: string, password: string): Promise<TokenPair> {
-  const response = await fetch(`${API_BASE_URL}/auth/admin/login`, {
+  const response = await fetch(`${identityBase()}/auth/admin/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ identifier, password }),
@@ -40,7 +51,7 @@ export async function adminLogin(identifier: string, password: string): Promise<
 }
 
 export async function logout(accessToken: string): Promise<void> {
-  await fetch(`${API_BASE_URL}/auth/logout`, {
+  await fetch(`${identityBase()}/auth/logout`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${accessToken}` },
   });

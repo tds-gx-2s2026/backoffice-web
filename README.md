@@ -39,3 +39,7 @@ npm run lint    # oxlint
 - **Navegación por rol**: implementación mínima a modo de ejemplo (un ítem de
   nav solo visible para `SUPERADMIN`), ya que las pantallas de moderación/
   administración todavía no están especificadas en otras historias.
+
+## Gateway (#202)
+
+Configurar `VITE_GATEWAY_URL=http://localhost:8088/api` (o el origen público del entorno con `/api`). Login y logout agregan `/identity` una sola vez. Esta variable tiene prioridad sobre `VITE_API_BASE_URL`; una configuración inválida produce un error en vez de llamar a Identity directamente. La variable antigua se conserva sólo como opción explícita de desarrollo local. Permitir el origen del Backoffice en `CORS_ORIGINS` del Gateway. Reiniciar Vite/reconstruir el bundle al cambiar variables. Nunca poner JWT_SECRET ni INTERNAL_API_KEY en variables VITE.
