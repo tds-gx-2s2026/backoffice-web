@@ -34,6 +34,7 @@ async function submitForm(user: ReturnType<typeof userEvent.setup>, identifier: 
 describe('LoginPage', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   it('login exitoso navega al dashboard', async () => {
@@ -91,6 +92,32 @@ describe('LoginPage', () => {
     );
     expect(screen.getByRole('button', { name: /ingresar/i })).toBeDisabled();
     expect(screen.getByLabelText(/email o usuario/i)).toBeDisabled();
+  });
+
+  it('cuenta bloqueada se rehabilita sola al cumplirse lockedUntil (CA.3)', async () => {
+    // Usa un lockedUntil real, a pocos ms, en vez de fake timers: la
+    // combinación de fake timers + userEvent + React 19 se cuelga en este
+    // entorno de test, y esperar 50ms reales prueba el mismo código.
+    const lockedUntil = new Date(Date.now() + 300).toISOString();
+    vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
+      new authClient.AdminLoginError(
+        423,
+        'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.',
+        lockedUntil,
+      ),
+    );
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await submitForm(user, 'mod@udesa.edu.ar', 'mala');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('bloqueada');
+    expect(screen.getByRole('button', { name: /ingresar/i })).toBeDisabled();
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /ingresar/i })).toBeEnabled());
+
+    expect(screen.getByLabelText(/email o usuario/i)).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('mientras carga muestra estado de loading y deshabilita el botón', async () => {

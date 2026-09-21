@@ -60,17 +60,34 @@ describe('adminLogin', () => {
     );
   });
 
-  it('423 (cuenta bloqueada) lanza AdminLoginError con status 423', async () => {
+  it('423 (cuenta bloqueada) lanza AdminLoginError con status 423 y lockedUntil', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn().mockResolvedValue(
-        jsonResponse(423, { error: 'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.' }),
+        jsonResponse(423, {
+          error: 'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.',
+          lockedUntil: '2026-09-21T13:00:00Z',
+        }),
       ),
     );
 
-    await expect(adminLogin('mod@udesa.edu.ar', 'mala')).rejects.toMatchObject(
-      new AdminLoginError(423, 'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.'),
+    await expect(adminLogin('mod@udesa.edu.ar', 'mala')).rejects.toMatchObject({
+      status: 423,
+      message: 'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.',
+      lockedUntil: '2026-09-21T13:00:00Z',
+    });
+  });
+
+  it('423 sin lockedUntil en el body no rompe (queda undefined)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(423, { error: 'Cuenta bloqueada.' })),
     );
+
+    await expect(adminLogin('mod@udesa.edu.ar', 'mala')).rejects.toMatchObject({
+      status: 423,
+      lockedUntil: undefined,
+    });
   });
 });
 
