@@ -1,0 +1,122 @@
+name: Deploy
+
+# Deploy normal: merge a main.
+# Rollback: Actions → Deploy → Run workflow, con el SHA completo de un commit anterior
+# (se reconstruye ese commit y se vuelve a subir).
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'SHA completo (40 caracteres) a redesplegar. Vacío = último commit de main.'
+        required: false
+        default: ''
+
+# Nunca dos deploys a la vez; el segundo espera al primero.
+concurrency:
+  group: deploy-backoffice
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC: pedirle a AWS credenciales temporales
+  contents: read
+
+jobs:
+  deploy:
+    name: Build y deploy a S3 + CloudFront
+    runs-on: ubuntu-latest
+    env:
+      BUCKET: tds-group-2-frontend
+      PUBLIC_URL: https://tds-group-2.tds-linar.udesa.edu.ar
+      VERSION: ${{ inputs.sha || github.sha }}
+      IS_ROLLBACK: ${{ github.event_name == 'workflow_dispatch' && inputs.sha != '' }}
+    steps:
+      - name: Validar SHA del rollback
+        if: env.IS_ROLLBACK == 'true'
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::El sha tiene que ser el SHA completo de 40 caracteres."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.VERSION }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm run test
+
+      - name: Build
+        # Entrada pública del Gateway (#202): mismo dominio, detrás de CloudFront.
+        env:
+          VITE_GATEWAY_URL: ${{ env.PUBLIC_URL }}/api
+        run: |
+          npm run build
+          # Evidencia de la versión desplegada: https://.../version.txt
+          echo "$VERSION" > dist/version.txt
+
+      - name: Configurar credenciales de AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          role-session-name: gha-tds-group-2-backoffice
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # Los archivos con hash en el nombre (assets/) se cachean para siempre;
+      # index.html y version.txt no se cachean, así cada deploy se ve al instante.
+      - name: Subir a S3
+        run: |
+          aws s3 sync dist/ "s3://$BUCKET/" --delete \
+            --exclude index.html --exclude version.txt \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
+          aws s3 cp dist/version.txt "s3://$BUCKET/version.txt" --cache-control "no-cache"
+
+      - name: Invalidar caché de CloudFront
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*"
+
+      # Si la URL pública no devuelve esta versión, el deploy queda en rojo.
+      - name: Verificar la URL pública
+        run: |
+          for i in 1 2 3 4 5 6; do
+            deployed=$(curl -fsS "$PUBLIC_URL/version.txt?nocache=$RANDOM" || true)
+            if [ "$deployed" = "$VERSION" ]; then
+              echo "Versión publicada: $deployed"
+              curl -fsS -o /dev/null "$PUBLIC_URL/login"
+              exit 0
+            fi
+            echo "Todavía responde '$deployed', reintentando..."
+            sleep 10
+          done
+          echo "::error::La URL pública no muestra la versión $VERSION."
+          exit 1
+
+      - name: Resumen
+        if: always()
+        run: |
+          {
+            echo "### Backoffice"
+            echo "- Versión: \`$VERSION\`"
+            echo "- Rollback: $IS_ROLLBACK"
+            echo "- Resultado: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # TODO(#186): activar cuando exista udesa-x/.github/workflows/smoke.yml.
+  # smoke:
+  #   needs: deploy
+  #   uses: tds-gx-2s2026/udesa-x/.github/workflows/smoke.yml@main
+  #   secrets: inherit
