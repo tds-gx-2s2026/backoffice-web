@@ -60,4 +60,26 @@ describe('DashboardPage', () => {
 
     expect(onLogout).toHaveBeenCalledOnce();
   });
+
+  it('SUPERADMIN ve la exportación de usuarios (#170)', () => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' },
+    });
+
+    expect(screen.getByRole('heading', { name: /exportar usuarios/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /descargar csv/i })).toBeInTheDocument();
+  });
+
+  it('MODERATOR no ve la exportación de usuarios (CA.2)', () => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role: 'MODERATOR', sid: 's1' },
+    });
+
+    expect(screen.queryByRole('heading', { name: /exportar usuarios/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /descargar csv/i })).not.toBeInTheDocument();
+  });
 });

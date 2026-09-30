@@ -1,4 +1,5 @@
 import { useAuth } from '../auth/AuthContext';
+import { ExportUsersPanel } from '../components/ExportUsersPanel';
 
 export function DashboardPage() {
   const { session, logout } = useAuth();
@@ -26,6 +27,8 @@ export function DashboardPage() {
           {isSuperAdmin && <li>Gestión de administradores (próximamente)</li>}
         </ul>
       </nav>
+      {/* CA.2 de #57: solo SUPERADMIN ve la exportación. El backend igual la restringe. */}
+      {isSuperAdmin && <ExportUsersPanel accessToken={session.accessToken} />}
     </main>
   );
 }

@@ -47,6 +47,20 @@ npm run lint    # oxlint
   nav solo visible para `SUPERADMIN`), ya que las pantallas de moderación/
   administración todavía no están especificadas en otras historias.
 
+## Exportar usuarios (#57/#170)
+
+En el dashboard, un `SUPERADMIN` ve la sección **Exportar usuarios**: filtra por email
+o handle (texto parcial) y por estado (activos, suspendidos o ambos) y descarga
+`usuarios.csv`. Las cuentas eliminadas nunca se incluyen.
+
+- La sección no se muestra a `MODERATOR` (CA.2). La autorización real la hacen el
+  Gateway e Identity: si el rol cambió después del login, el `403` se explica en
+  pantalla.
+- La descarga pasa por `fetch` con el Bearer en memoria y se guarda con un
+  `Blob`: un link directo no podría mandar el token.
+- Contrato: `GET <base>/api/identity/admin/users/export?q=&status=`
+  (identity-service#50 y udesa-x#230).
+
 ## Gateway (#202)
 
 Todo el tráfico sale por una sola base: el Gateway expone su contrato bajo
