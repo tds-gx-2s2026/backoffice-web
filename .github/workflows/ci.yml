@@ -39,9 +39,6 @@ jobs:
         # (vite.config.ts, udesa-x#220).
         run: npm run test:coverage
 
-      - name: Test badge script
-        run: .github/scripts/coverage-badge.test.sh
-
       - name: Upload coverage summary for the badge
         uses: actions/upload-artifact@v4
         with:
@@ -55,6 +52,9 @@ jobs:
         env:
           VITE_GATEWAY_URL: http://localhost:8088/api
         run: npm run build
+
+      - name: Test badge script
+        run: .github/scripts/coverage-badge.test.sh
 
   # Badge de cobertura del README (udesa-x#220). Solo en push a main y solo si
   # el gate paso: publica en la rama `badges` el porcentaje de lines que Vitest
