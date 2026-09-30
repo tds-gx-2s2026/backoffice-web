@@ -34,8 +34,10 @@ jobs:
       - name: Type-check
         run: npx tsc -b
 
-      - name: Test
-        run: npm run test
+      - name: Test + coverage gate
+        # Falla por debajo del 85% en statements, branches, functions o lines
+        # (vite.config.ts, udesa-x#220).
+        run: npm run test:coverage
 
       - name: Build
         # El build valida la entrada pública (#202) y falla si no está
