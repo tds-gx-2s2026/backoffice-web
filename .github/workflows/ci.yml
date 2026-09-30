@@ -39,6 +39,9 @@ jobs:
         # (vite.config.ts, udesa-x#220).
         run: npm run test:coverage
 
+      - name: Test badge script
+        run: .github/scripts/coverage-badge.test.sh
+
       - name: Upload coverage summary for the badge
         uses: actions/upload-artifact@v4
         with:
