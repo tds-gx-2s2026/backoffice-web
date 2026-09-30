@@ -47,7 +47,8 @@ El badge del principio de este README muestra el porcentaje de lines de `main`:
 el mismo número que el gate acaba de controlar. Lo publica el job
 `Coverage badge` en la rama `badges` en cada push a `main` que pasa el gate, con
 `GITHUB_TOKEN` y permiso de escritura sólo en ese job. Los PRs no lo actualizan
-(udesa-x#220).
+(udesa-x#220). El script que lo publica tiene tests
+(`.github/scripts/coverage-badge.test.sh`) que corren en cada PR.
 
 ## Decisiones de esta historia
 
