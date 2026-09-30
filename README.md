@@ -1,5 +1,7 @@
 # Backoffice Web
 
+[![Cobertura de lines](https://github.com/tds-gx-2s2026/backoffice-web/raw/badges/coverage.svg)](https://github.com/tds-gx-2s2026/backoffice-web/actions/workflows/ci.yml)
+
 Frontend del backoffice de administradores/moderadores (React + Vite + TypeScript).
 Cubre la parte FRONT de [E.5 H2] Inicio de sesión como Administrador
 ([#158](https://github.com/tds-gx-2s2026/udesa-x/issues/158)): login,
@@ -28,10 +30,24 @@ Dos pasos que hay que hacer una vez o el ingreso falla:
 ## Testing
 
 ```bash
-npm run test    # vitest (unit + component)
-npx tsc -b      # type-check
-npm run lint    # oxlint
+npm run test           # vitest (unit + component)
+npm run test:coverage  # lo mismo + gate de cobertura del 85%
+npx tsc -b             # type-check
+npm run lint           # oxlint
 ```
+
+### Cobertura y CI
+
+`npm run test:coverage` mide la cobertura de `src` con Vitest (v8), sin los tests,
+su soporte ni `main.tsx`, y falla por debajo del **85%** en statements, branches,
+functions o lines (`vite.config.ts`). El workflow `.github/workflows/ci.yml` corre
+ese mismo comando en cada Pull Request y en cada push a `main`.
+
+El badge del principio de este README muestra el porcentaje de lines de `main`:
+el mismo número que el gate acaba de controlar. Lo publica el job
+`Coverage badge` en la rama `badges` en cada push a `main` que pasa el gate, con
+`GITHUB_TOKEN` y permiso de escritura sólo en ese job. Los PRs no lo actualizan
+(udesa-x#220).
 
 ## Decisiones de esta historia
 
