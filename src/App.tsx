@@ -1,5 +1,6 @@
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
+import { AdminsPage } from './pages/AdminsPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -14,6 +15,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/administradores"
+        element={
+          <ProtectedRoute roles={['SUPERADMIN']}>
+            <AdminsPage />
           </ProtectedRoute>
         }
       />

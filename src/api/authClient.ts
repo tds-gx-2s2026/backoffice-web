@@ -21,36 +21,65 @@ export interface TokenPair {
   expiresIn: number;
 }
 
+/** Contraseña temporal pendiente (#50): el login no emite tokens hasta cambiarla. */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+export const TEMPORARY_PASSWORD_EXPIRED = 'TEMPORARY_PASSWORD_EXPIRED';
+
 export class AdminLoginError extends Error {
   readonly status: number;
   /** Instante ISO-8601 hasta el que la cuenta queda bloqueada (solo en 423). */
   readonly lockedUntil?: string;
+  /** Distingue los 403 entre sí (por ejemplo PASSWORD_CHANGE_REQUIRED). */
+  readonly code?: string;
 
-  constructor(status: number, message: string, lockedUntil?: string) {
+  constructor(status: number, message: string, lockedUntil?: string, code?: string) {
     super(message);
     this.name = 'AdminLoginError';
     this.status = status;
     this.lockedUntil = lockedUntil;
+    this.code = code;
   }
 }
 
-export async function adminLogin(identifier: string, password: string): Promise<TokenPair> {
-  const response = await fetch(`${identityBase()}/auth/admin/login`, {
+async function postCredentials(path: string, payload: unknown): Promise<TokenPair> {
+  const response = await fetch(`${identityBase()}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ identifier, password }),
+    body: JSON.stringify(payload),
   });
 
   if (!response.ok) {
-    const body: { error?: string; lockedUntil?: string } = await response.json().catch(() => ({}));
+    const body: { error?: string; lockedUntil?: string; code?: string } = await response
+      .json()
+      .catch(() => ({}));
     throw new AdminLoginError(
       response.status,
       body.error ?? 'No se pudo iniciar sesión',
       body.lockedUntil,
+      body.code,
     );
   }
 
   return response.json() as Promise<TokenPair>;
+}
+
+export function adminLogin(identifier: string, password: string): Promise<TokenPair> {
+  return postCredentials('/auth/admin/login', { identifier, password });
+}
+
+/** Cambio obligatorio de la contraseña temporal; si sale bien, devuelve la sesión. */
+export function changeTemporaryPassword(
+  identifier: string,
+  temporaryPassword: string,
+  newPassword: string,
+  confirmNewPassword: string,
+): Promise<TokenPair> {
+  return postCredentials('/auth/admin/first-password', {
+    identifier,
+    temporaryPassword,
+    newPassword,
+    confirmNewPassword,
+  });
 }
 
 /**

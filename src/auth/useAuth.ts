@@ -15,6 +15,13 @@ export interface AuthContextValue {
   /** null si la sesión actual (o la falta de ella) es por un login/logout normal. */
   endReason: SessionEndReason | null;
   login: (identifier: string, password: string) => Promise<void>;
+  /** Cambia la contraseña temporal (primer ingreso de un admin) y abre la sesión. */
+  completeFirstLogin: (
+    identifier: string,
+    temporaryPassword: string,
+    newPassword: string,
+    confirmNewPassword: string,
+  ) => Promise<void>;
   logout: () => Promise<void>;
   /**
    * fetch con el access token. Ante un 401 renueva la sesión una vez y

@@ -42,4 +42,29 @@ describe('ProtectedRoute', () => {
 
     expect(screen.getByText('Contenido protegido')).toBeInTheDocument();
   });
+
+  it('con un rol fuera de la lista vuelve al inicio', () => {
+    render(
+      <AuthContextTestProvider
+        session={{ accessToken: 'a', refreshToken: 'r', claims: { sub: 'u1', role: 'MODERATOR', sid: 's1' } }}
+      >
+        <MemoryRouter initialEntries={['/administradores']}>
+          <Routes>
+            <Route path="/" element={<p>Inicio</p>} />
+            <Route
+              path="/administradores"
+              element={
+                <ProtectedRoute roles={['SUPERADMIN']}>
+                  <p>Solo superadmin</p>
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+
+    expect(screen.getByText('Inicio')).toBeInTheDocument();
+    expect(screen.queryByText('Solo superadmin')).not.toBeInTheDocument();
+  });
 });

@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { ExportUsersPanel } from '../components/ExportUsersPanel';
 
@@ -24,7 +25,11 @@ export function DashboardPage() {
       <nav>
         <ul>
           <li>Moderación (próximamente)</li>
-          {isSuperAdmin && <li>Gestión de administradores (próximamente)</li>}
+          {isSuperAdmin && (
+            <li>
+              <Link to="/administradores">Gestión de administradores</Link>
+            </li>
+          )}
         </ul>
       </nav>
       {/* CA.2 de #57: solo SUPERADMIN ve la exportación. El backend igual la restringe. */}

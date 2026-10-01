@@ -110,6 +110,22 @@ administrativo termina en `POST <base>/api/identity/auth/admin/login`.
 - **Nunca** poner `JWT_SECRET` ni `INTERNAL_API_KEY` en variables `VITE_*`:
   todo lo que lleve ese prefijo viaja en el bundle.
 
+## Creación de administradores (#50)
+
+Contrato y decisiones en la spec de identity-service
+(`docs/specs/50-creacion-de-administradores.md`).
+
+- **`/administradores`** (solo `SUPERADMIN`, link desde el inicio): alta de
+  moderadores y superadmins, y listado con el estado de cada uno. Al crear un
+  admin o regenerar su contraseña, la temporal se muestra **una sola vez** para
+  copiarla y pasársela. Vence a las 24 h; si venció, el botón "Generar nueva
+  contraseña" emite otra.
+- **Primer ingreso**: con la contraseña temporal, el login responde
+  `PASSWORD_CHANGE_REQUIRED` y la misma pantalla pide la contraseña nueva. Al
+  guardarla (`POST /auth/admin/first-password`) el admin queda logueado.
+- El rol se chequea en el front solo para la navegación: el Gateway y Identity
+  vuelven a validar que el actor sea `SUPERADMIN`.
+
 ## Deploy (#219)
 
 Cada merge a `main` de este repo construye el bundle y lo sube a S3 detrás de

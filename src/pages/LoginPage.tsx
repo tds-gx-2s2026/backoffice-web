@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
-import { AdminLoginError, GatewayConfigError } from '../api/authClient';
+import { AdminLoginError, GatewayConfigError, PASSWORD_CHANGE_REQUIRED } from '../api/authClient';
 import { InvalidAccessTokenError } from '../auth/jwt';
 import { useAuth, type SessionEndReason } from '../auth/useAuth';
+import { FirstPasswordForm } from './FirstPasswordForm';
 
 const END_REASON_MESSAGES: Record<SessionEndReason, string> = {
   expired: 'Tu sesión expiró. Volvé a ingresar.',
@@ -21,6 +22,7 @@ export function LoginPage() {
   const [locked, setLocked] = useState(false);
   const [lockedUntil, setLockedUntil] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [mustChangePassword, setMustChangePassword] = useState(false);
 
   // CA.3: el formulario debe rehabilitarse solo al cumplirse el bloqueo, sin
   // depender de que el usuario recargue la página. lockedUntil solo llega acá
@@ -49,7 +51,10 @@ export function LoginPage() {
       // Con la sesión ya creada, el próximo render redirige al dashboard.
       await login(identifier, password);
     } catch (caught) {
-      if (caught instanceof AdminLoginError) {
+      if (caught instanceof AdminLoginError && caught.code === PASSWORD_CHANGE_REQUIRED) {
+        // Credenciales correctas pero con contraseña temporal: sin tokens hasta cambiarla.
+        setMustChangePassword(true);
+      } else if (caught instanceof AdminLoginError) {
         const isLockedResponse = caught.status === 423;
         // Si el backend mandó lockedUntil pero ya pasó (reloj desalineado,
         // respuesta demorada), no tiene sentido armar un timer: se trata
@@ -87,6 +92,19 @@ export function LoginPage() {
   // Un admin ya logueado que entra a /login va directo al dashboard.
   if (session) {
     return <Navigate to="/" replace />;
+  }
+
+  if (mustChangePassword) {
+    return (
+      <FirstPasswordForm
+        identifier={identifier}
+        temporaryPassword={password}
+        onCancel={() => {
+          setMustChangePassword(false);
+          setPassword('');
+        }}
+      />
+    );
   }
 
   const disabled = loading || locked;

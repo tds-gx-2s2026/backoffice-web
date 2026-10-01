@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AdminLoginError, SessionRefreshError, adminLogin, logout, refreshTokens } from './authClient';
+import {
+  AdminLoginError,
+  SessionRefreshError,
+  adminLogin,
+  changeTemporaryPassword,
+  logout,
+  refreshTokens,
+} from './authClient';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -150,5 +157,50 @@ describe('refreshTokens', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
 
     await expect(refreshTokens('refresh-1')).rejects.toBeInstanceOf(TypeError);
+  });
+});
+
+describe('contraseña temporal (#50)', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('el 403 de cambio obligatorio expone el code', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(403, {
+          code: 'PASSWORD_CHANGE_REQUIRED',
+          error: 'Tenés que cambiar la contraseña temporal antes de ingresar.',
+        }),
+      ),
+    );
+
+    await expect(adminLogin('mod@udesa.edu.ar', 'Temporal1234abcd')).rejects.toMatchObject({
+      status: 403,
+      code: 'PASSWORD_CHANGE_REQUIRED',
+    });
+  });
+
+  it('changeTemporaryPassword manda temporal y nueva a first-password', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, { accessToken: 'a', refreshToken: 'r', tokenType: 'Bearer', expiresIn: 900 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await changeTemporaryPassword('mod@udesa.edu.ar', 'Temporal1234abcd', 'NuevaClave123', 'NuevaClave123');
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/admin/first-password'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          identifier: 'mod@udesa.edu.ar',
+          temporaryPassword: 'Temporal1234abcd',
+          newPassword: 'NuevaClave123',
+          confirmNewPassword: 'NuevaClave123',
+        }),
+      }),
+    );
   });
 });
