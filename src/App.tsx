@@ -3,6 +3,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { UserSuspensionPage } from './pages/UserSuspensionPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
 function AppRoutes() {
@@ -14,6 +15,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/usuarios"
+        element={
+          <ProtectedRoute>
+            <UserSuspensionPage />
           </ProtectedRoute>
         }
       />

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
 import type { Session } from '../auth/useAuth';
@@ -8,7 +9,9 @@ import { DashboardPage } from './DashboardPage';
 function renderDashboard(session: Session) {
   return render(
     <AuthContextTestProvider session={session}>
-      <DashboardPage />
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
     </AuthContextTestProvider>,
   );
 }
@@ -44,6 +47,19 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/gestión de administradores/i)).toBeInTheDocument();
   });
 
+  it.each(['MODERATOR', 'SUPERADMIN'] as const)('%s ve el acceso a Bloqueo de usuarios', (role) => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role, sid: 's1' },
+    });
+
+    expect(screen.getByRole('link', { name: /bloqueo de usuarios/i })).toHaveAttribute(
+      'href',
+      '/usuarios',
+    );
+  });
+
   it('el botón de cerrar sesión invoca logout del contexto', async () => {
     const onLogout = vi.fn();
     const user = userEvent.setup();
@@ -52,7 +68,9 @@ describe('DashboardPage', () => {
         session={{ accessToken: 'a', refreshToken: 'r', claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' } }}
         onLogout={onLogout}
       >
-        <DashboardPage />
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
       </AuthContextTestProvider>,
     );
 

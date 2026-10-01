@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/useAuth';
 import { ExportUsersPanel } from '../components/ExportUsersPanel';
 
@@ -23,7 +24,9 @@ export function DashboardPage() {
       </header>
       <nav>
         <ul>
-          <li>Moderación (próximamente)</li>
+          <li>
+            <Link to="/usuarios">Bloqueo de usuarios</Link>
+          </li>
           {isSuperAdmin && <li>Gestión de administradores (próximamente)</li>}
         </ul>
       </nav>
