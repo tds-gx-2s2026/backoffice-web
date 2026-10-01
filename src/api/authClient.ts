@@ -2,7 +2,7 @@ import { resolveIdentityBase } from './gatewayBase';
 
 export { GatewayConfigError } from './gatewayBase';
 
-function identityBase(): string {
+export function identityBase(): string {
   // Se resuelve en cada llamada y no a nivel de módulo por dos razones: los
   // valores de import.meta.env son constantes inlineadas en build (no hay nada
   // que memorizar), y así vi.stubEnv puede reconfigurarlos por test sin
