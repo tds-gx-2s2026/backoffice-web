@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AuthContext, type Session } from './AuthContext';
+import { AuthContext, type Session, type SessionEndReason } from './useAuth';
 
 /**
  * Helper de test: inyecta una sesión arbitraria (o null) sin pasar por un
@@ -7,10 +7,12 @@ import { AuthContext, type Session } from './AuthContext';
  */
 export function AuthContextTestProvider({
   session,
+  endReason = null,
   onLogout,
   children,
 }: {
   session: Session | null;
+  endReason?: SessionEndReason | null;
   onLogout?: () => void;
   children: ReactNode;
 }) {
@@ -18,10 +20,12 @@ export function AuthContextTestProvider({
     <AuthContext.Provider
       value={{
         session,
+        endReason,
         login: async () => {},
         logout: async () => {
           onLogout?.();
         },
+        authFetch: (url, init) => fetch(url, init),
       }}
     >
       {children}
