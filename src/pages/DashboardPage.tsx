@@ -1,4 +1,4 @@
-import { useAuth } from '../auth/AuthContext';
+import { useAuth } from '../auth/useAuth';
 import { ExportUsersPanel } from '../components/ExportUsersPanel';
 
 export function DashboardPage() {

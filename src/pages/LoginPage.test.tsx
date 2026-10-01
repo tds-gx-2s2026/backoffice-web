@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as authClient from '../api/authClient';
-import { AuthProvider } from '../auth/AuthContext';
+import { AuthProvider } from '../auth/AuthProvider';
+import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
+import { InvalidAccessTokenError } from '../auth/jwt';
 import { LoginPage } from './LoginPage';
 
 function fakeJwt(payload: Record<string, unknown>): string {
@@ -157,5 +159,71 @@ describe('LoginPage', () => {
       expiresIn: 900,
     });
     await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+  });
+
+  it('cuenta bloqueada con lockedUntil dice a qué hora se habilita', async () => {
+    const lockedUntil = new Date(Date.now() + 30 * 60_000).toISOString();
+    vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
+      new authClient.AdminLoginError(423, 'Cuenta bloqueada temporalmente.', lockedUntil),
+    );
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await submitForm(user, 'mod@udesa.edu.ar', 'mala');
+
+    const hora = new Date(lockedUntil).toLocaleTimeString('es-AR', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent(`a las ${hora}`);
+  });
+
+  it('un token ilegible no se muestra como problema de conexión', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: 'no-es-un-jwt',
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderLoginPage();
+
+    await submitForm(user, 'mod@udesa.edu.ar', 'Password123');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/respondió algo inesperado/i);
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalledWith(expect.any(String), expect.any(InvalidAccessTokenError));
+  });
+
+  it('con sesión activa, entrar a /login redirige al dashboard', () => {
+    render(
+      <AuthContextTestProvider
+        session={{ accessToken: 'a', refreshToken: 'r', claims: { sub: 'u1', role: 'MODERATOR', sid: 's1' } }}
+      >
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/" element={<p>Dashboard</p>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+
+    expect(screen.getByText('Dashboard')).toBeInTheDocument();
+  });
+
+  it('si la sesión expiró, avisa por qué volvió al login', () => {
+    render(
+      <AuthContextTestProvider session={null} endReason="expired">
+        <MemoryRouter initialEntries={['/login']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(/sesión expiró/i);
   });
 });

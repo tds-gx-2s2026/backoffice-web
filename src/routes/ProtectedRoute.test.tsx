@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
-import type { Session } from '../auth/AuthContext';
+import type { Session } from '../auth/useAuth';
 import { ProtectedRoute } from './ProtectedRoute';
 
 function renderWithSession(session: Session | null) {

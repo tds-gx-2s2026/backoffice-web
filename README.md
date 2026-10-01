@@ -1,5 +1,7 @@
 # Backoffice Web
 
+[![Cobertura de lines](https://github.com/tds-gx-2s2026/backoffice-web/raw/badges/coverage.svg)](https://github.com/tds-gx-2s2026/backoffice-web/actions/workflows/ci.yml)
+
 Frontend del backoffice de administradores/moderadores (React + Vite + TypeScript).
 Cubre la parte FRONT de [E.5 H2] Inicio de sesión como Administrador
 ([#158](https://github.com/tds-gx-2s2026/udesa-x/issues/158)): login,
@@ -28,10 +30,25 @@ Dos pasos que hay que hacer una vez o el ingreso falla:
 ## Testing
 
 ```bash
-npm run test    # vitest (unit + component)
-npx tsc -b      # type-check
-npm run lint    # oxlint
+npm run test           # vitest (unit + component)
+npm run test:coverage  # lo mismo + gate de cobertura del 85%
+npx tsc -b             # type-check
+npm run lint           # oxlint
 ```
+
+### Cobertura y CI
+
+`npm run test:coverage` mide la cobertura de `src` con Vitest (v8), sin los tests,
+su soporte ni `main.tsx`, y falla por debajo del **85%** en statements, branches,
+functions o lines (`vite.config.ts`). El workflow `.github/workflows/ci.yml` corre
+ese mismo comando en cada Pull Request y en cada push a `main`.
+
+El badge del principio de este README muestra el porcentaje de lines de `main`:
+el mismo número que el gate acaba de controlar. Lo publica el job
+`Coverage badge` en la rama `badges` en cada push a `main` que pasa el gate, con
+`GITHUB_TOKEN` y permiso de escritura sólo en ese job. Los PRs no lo actualizan
+(udesa-x#220). El script que lo publica tiene tests
+(`.github/scripts/coverage-badge.test.sh`) que corren en cada PR.
 
 ## Decisiones de esta historia
 
@@ -43,6 +60,15 @@ npm run lint    # oxlint
 - **Rol leído decodificando el JWT en el cliente** (`src/auth/jwt.ts`), sin
   verificar la firma: es solo para decidir qué mostrar en la navegación. La
   autorización real la sigue haciendo el backend en cada request.
+- **Renovación automática de la sesión**: un minuto antes de que venza el
+  access token (con tokens de 60 s o menos, a la mitad de su vida; nunca antes
+  de 5 s, y cada 60 s si el backend no manda un `expiresIn` válido, para no
+  entrar en loop) se pide un par nuevo a `POST /auth/refresh` (el backend rota el
+  refresh token, así que hay un solo pedido en vuelo a la vez). Si el servidor
+  lo rechaza (401/400 → "expirada", 403 → "suspendida") la sesión termina y el
+  login avisa el motivo; sin red o con un 5xx la sesión se conserva y se
+  reintenta en 30 s. Las pantallas nuevas deben pedir datos con `authFetch`
+  (de `useAuth`), que ante un 401 renueva una vez y reintenta una vez.
 - **Navegación por rol**: implementación mínima a modo de ejemplo (un ítem de
   nav solo visible para `SUPERADMIN`), ya que las pantallas de moderación/
   administración todavía no están especificadas en otras historias.
@@ -83,3 +109,15 @@ administrativo termina en `POST <base>/api/identity/auth/admin/login`.
   local) en `CORS_ORIGINS` del Gateway.
 - **Nunca** poner `JWT_SECRET` ni `INTERNAL_API_KEY` en variables `VITE_*`:
   todo lo que lleve ese prefijo viaja en el bundle.
+
+## Deploy (#219)
+
+Cada merge a `main` de este repo construye el bundle y lo sube a S3 detrás de
+CloudFront (`.github/workflows/deploy.yml`). Rollback: Actions → Deploy → Run
+workflow con el SHA completo del commit a redesplegar.
+
+- **El bucket `tds-group-2-frontend` es exclusivo del Backoffice.** El deploy
+  usa `aws s3 sync --delete`, así que **cualquier archivo que no sea parte del
+  build se borra en el próximo deploy**. No guardar nada más ahí: las imágenes
+  de usuarios y posts van a `tds-group-2-assets`.
+- La versión publicada se puede ver en `<url pública>/version.txt`.

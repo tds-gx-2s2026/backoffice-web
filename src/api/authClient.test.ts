@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AdminLoginError, adminLogin, logout } from './authClient';
+import { AdminLoginError, SessionRefreshError, adminLogin, logout, refreshTokens } from './authClient';
 
 function jsonResponse(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -109,5 +109,46 @@ describe('logout', () => {
         headers: expect.objectContaining({ Authorization: 'Bearer access-jwt' }),
       }),
     );
+  });
+});
+
+describe('refreshTokens', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('manda el refresh token y devuelve el par nuevo', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      jsonResponse(200, {
+        accessToken: 'access-2',
+        refreshToken: 'refresh-2',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const pair = await refreshTokens('refresh-1');
+
+    expect(pair.refreshToken).toBe('refresh-2');
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/refresh'),
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: 'refresh-1' }),
+      }),
+    );
+  });
+
+  it('un rechazo del servidor lanza SessionRefreshError con el status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 403 })));
+
+    await expect(refreshTokens('refresh-1')).rejects.toMatchObject(new SessionRefreshError(403));
+  });
+
+  it('una falla de red se propaga tal cual, no como rechazo', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    await expect(refreshTokens('refresh-1')).rejects.toBeInstanceOf(TypeError);
   });
 });

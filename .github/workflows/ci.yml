@@ -34,8 +34,16 @@ jobs:
       - name: Type-check
         run: npx tsc -b
 
-      - name: Test
-        run: npm run test
+      - name: Test + coverage gate
+        # Falla por debajo del 85% en statements, branches, functions o lines
+        # (vite.config.ts, udesa-x#220).
+        run: npm run test:coverage
+
+      - name: Upload coverage summary for the badge
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-summary
+          path: coverage/coverage-summary.json
 
       - name: Build
         # El build valida la entrada pública (#202) y falla si no está
@@ -44,3 +52,38 @@ jobs:
         env:
           VITE_GATEWAY_URL: http://localhost:8088/api
         run: npm run build
+
+      - name: Test badge script
+        run: .github/scripts/coverage-badge.test.sh
+
+  # Badge de cobertura del README (udesa-x#220). Solo en push a main y solo si
+  # el gate paso: publica en la rama `badges` el porcentaje de lines que Vitest
+  # acaba de comparar contra el 85%. Es el unico job con permiso de escritura;
+  # los PRs no tocan el badge.
+  coverage-badge:
+    name: Coverage badge
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # El script compara el commit medido con el que ya muestra el badge.
+          fetch-depth: 0
+
+      - name: Download coverage summary
+        uses: actions/download-artifact@v4
+        with:
+          name: coverage-summary
+          path: ${{ runner.temp }}/coverage
+
+      - name: Publish badge to the badges branch
+        run: |
+          pct=$(jq -e '.total.lines.pct' "$RUNNER_TEMP/coverage/coverage-summary.json")
+          .github/scripts/coverage-badge.sh publish "$pct"
