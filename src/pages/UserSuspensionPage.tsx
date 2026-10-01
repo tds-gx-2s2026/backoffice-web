@@ -41,7 +41,7 @@ function formatDate(iso: string): string {
  * solo se muestra el 403 que devuelve.
  */
 export function UserSuspensionPage() {
-  const { session, logout } = useAuth();
+  const { session, authFetch } = useAuth();
   const [query, setQuery] = useState('');
   const [target, setTarget] = useState<AdminUser | null>(null);
   const [reason, setReason] = useState('');
@@ -54,17 +54,14 @@ export function UserSuspensionPage() {
   if (!session) {
     return null;
   }
-  const accessToken = session.accessToken;
 
   function handleError(caught: unknown) {
     if (caught instanceof AdminApiError) {
       if (caught.status === 401) {
-        // Token vencido o sesión revocada: el backoffice no refresca tokens,
-        // así que se cierra la sesión y ProtectedRoute lleva al login.
-        void logout();
-        return;
-      }
-      if (caught.status === 403) {
+        // authFetch ya intentó renovar: si sigue en 401 la sesión terminó y
+        // ProtectedRoute lleva al login con el motivo.
+        setError('Tu sesión expiró. Volvé a iniciar sesión.');
+      } else if (caught.status === 403) {
         setError(`No tenés permiso para esta acción. ${caught.message}`);
       } else if (caught.status === 404) {
         setError('No se encontró ninguna cuenta con ese ID, email o handle.');
@@ -101,19 +98,19 @@ export function UserSuspensionPage() {
     setPending(null);
     setReason('');
     void run(async () => {
-      setTarget(await lookupUser(accessToken, query.trim()));
+      setTarget(await lookupUser(authFetch, query.trim()));
     });
   }
 
   function confirm(user: AdminUser) {
     void run(async () => {
       if (pending === 'suspend') {
-        const updated = await suspendUser(accessToken, user.id, reason.trim());
+        const updated = await suspendUser(authFetch, user.id, reason.trim());
         setTarget(updated);
         setReason('');
         setNotice(`La cuenta de ${updated.username} quedó bloqueada.`);
       } else {
-        const updated = await reactivateUser(accessToken, user.id);
+        const updated = await reactivateUser(authFetch, user.id);
         setTarget(updated);
         setNotice(`La cuenta de ${updated.username} quedó reactivada.`);
       }

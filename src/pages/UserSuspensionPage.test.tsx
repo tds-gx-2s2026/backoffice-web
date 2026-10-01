@@ -38,9 +38,9 @@ const suspendedUser: AdminUser = {
   suspendedBy: 'admin-id',
 };
 
-function renderPage(onLogout?: () => void) {
+function renderPage() {
   return render(
-    <AuthContextTestProvider session={session} onLogout={onLogout}>
+    <AuthContextTestProvider session={session}>
       <MemoryRouter>
         <UserSuspensionPage />
       </MemoryRouter>
@@ -58,14 +58,14 @@ describe('UserSuspensionPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('busca la cuenta con la query recortada y el token de la sesión, y muestra sus datos', async () => {
+  it('busca la cuenta con la query recortada y el authFetch de la sesión, y muestra sus datos', async () => {
     const lookup = vi.spyOn(adminUsersClient, 'lookupUser').mockResolvedValue(activeUser);
     const user = userEvent.setup();
     renderPage();
 
     await search(user, '  @ana  ');
 
-    expect(lookup).toHaveBeenCalledWith('access-jwt', '@ana');
+    expect(lookup).toHaveBeenCalledWith(expect.any(Function), '@ana');
     expect(await screen.findByRole('heading', { name: '@ana' })).toBeInTheDocument();
     expect(screen.getByText('ana@udesa.edu.ar')).toBeInTheDocument();
     expect(screen.getByText(/activa/i)).toBeInTheDocument();
@@ -151,7 +151,7 @@ describe('UserSuspensionPage', () => {
     await user.click(screen.getByRole('button', { name: /bloquear usuario/i }));
     await user.click(screen.getByRole('button', { name: /confirmar bloqueo/i }));
 
-    expect(suspend).toHaveBeenCalledWith('access-jwt', USER_ID, 'Spam reiterado');
+    expect(suspend).toHaveBeenCalledWith(expect.any(Function), USER_ID, 'Spam reiterado');
     expect(await screen.findByRole('status')).toHaveTextContent(/@ana quedó bloqueada/i);
     expect(screen.getByText(/bloqueada/i, { selector: 'dd' })).toBeInTheDocument();
     expect(screen.getByText('Spam reiterado')).toBeInTheDocument();
@@ -192,17 +192,16 @@ describe('UserSuspensionPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('La cuenta ya está suspendida');
   });
 
-  it('401 (sesión vencida o revocada) cierra la sesión del backoffice', async () => {
+  it('401 después de que authFetch intentó renovar avisa que la sesión expiró', async () => {
     vi.spyOn(adminUsersClient, 'lookupUser').mockRejectedValue(
       new AdminApiError(401, 'Token de acceso inválido'),
     );
-    const onLogout = vi.fn();
     const user = userEvent.setup();
-    renderPage(onLogout);
+    renderPage();
 
     await search(user, '@ana');
 
-    await vi.waitFor(() => expect(onLogout).toHaveBeenCalledOnce());
+    expect(await screen.findByRole('alert')).toHaveTextContent(/tu sesión expiró/i);
   });
 
   it('una falla de red muestra un error genérico', async () => {
@@ -241,7 +240,7 @@ describe('UserSuspensionPage', () => {
     await user.click(screen.getByRole('button', { name: /reactivar cuenta/i }));
     await user.click(screen.getByRole('button', { name: /confirmar reactivación/i }));
 
-    expect(reactivate).toHaveBeenCalledWith('access-jwt', USER_ID);
+    expect(reactivate).toHaveBeenCalledWith(expect.any(Function), USER_ID);
     expect(await screen.findByRole('status')).toHaveTextContent(/@ana quedó reactivada/i);
     expect(screen.getByRole('button', { name: /bloquear usuario/i })).toBeInTheDocument();
   });

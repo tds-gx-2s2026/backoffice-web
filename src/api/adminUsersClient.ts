@@ -1,4 +1,5 @@
 import type { AdminRole } from '../auth/jwt';
+import type { AuthContextValue } from '../auth/useAuth';
 import { identityBase } from './authClient';
 
 export type ExportableStatus = 'ACTIVE' | 'SUSPENDED';
@@ -71,11 +72,14 @@ export class AdminApiError extends Error {
   }
 }
 
-async function request(accessToken: string, path: string, init: RequestInit = {}): Promise<AdminUser> {
-  const response = await fetch(`${identityBase()}/admin/users${path}`, {
-    ...init,
-    headers: { Authorization: `Bearer ${accessToken}`, ...init.headers },
-  });
+/**
+ * El `authFetch` de `useAuth`: pone el Bearer y, ante un 401, renueva la sesión
+ * una vez y reintenta una vez.
+ */
+export type AuthFetch = AuthContextValue['authFetch'];
+
+async function request(authFetch: AuthFetch, path: string, init: RequestInit = {}): Promise<AdminUser> {
+  const response = await authFetch(`${identityBase()}/admin/users${path}`, init);
 
   if (!response.ok) {
     const body: { error?: string } = await response.json().catch(() => ({}));
@@ -86,18 +90,18 @@ async function request(accessToken: string, path: string, init: RequestInit = {}
 }
 
 /** Búsqueda exacta por ID, email o handle (no es el buscador de #53). */
-export function lookupUser(accessToken: string, query: string): Promise<AdminUser> {
-  return request(accessToken, `/lookup?q=${encodeURIComponent(query)}`);
+export function lookupUser(authFetch: AuthFetch, query: string): Promise<AdminUser> {
+  return request(authFetch, `/lookup?q=${encodeURIComponent(query)}`);
 }
 
-export function suspendUser(accessToken: string, userId: string, reason: string): Promise<AdminUser> {
-  return request(accessToken, `/${encodeURIComponent(userId)}/suspend`, {
+export function suspendUser(authFetch: AuthFetch, userId: string, reason: string): Promise<AdminUser> {
+  return request(authFetch, `/${encodeURIComponent(userId)}/suspend`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ reason }),
   });
 }
 
-export function reactivateUser(accessToken: string, userId: string): Promise<AdminUser> {
-  return request(accessToken, `/${encodeURIComponent(userId)}/reactivate`, { method: 'POST' });
+export function reactivateUser(authFetch: AuthFetch, userId: string): Promise<AdminUser> {
+  return request(authFetch, `/${encodeURIComponent(userId)}/reactivate`, { method: 'POST' });
 }
