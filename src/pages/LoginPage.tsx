@@ -1,11 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { AdminLoginError, GatewayConfigError } from '../api/authClient';
-import { useAuth } from '../auth/AuthContext';
+import { InvalidAccessTokenError } from '../auth/jwt';
+import { useAuth, type SessionEndReason } from '../auth/useAuth';
+
+const END_REASON_MESSAGES: Record<SessionEndReason, string> = {
+  expired: 'Tu sesión expiró. Volvé a ingresar.',
+  suspended: 'Tu cuenta fue suspendida y se cerró la sesión.',
+};
+
+function formatTime(iso: string): string {
+  return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+}
 
 export function LoginPage() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const { session, endReason, login } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,8 +46,8 @@ export function LoginPage() {
     setLocked(false);
     setLockedUntil(null);
     try {
+      // Con la sesión ya creada, el próximo render redirige al dashboard.
       await login(identifier, password);
-      navigate('/', { replace: true });
     } catch (caught) {
       if (caught instanceof AdminLoginError) {
         const isLockedResponse = caught.status === 423;
@@ -60,11 +69,24 @@ export function LoginPage() {
           'El Backoffice está mal configurado y no puede contactar al Gateway. ' +
             'Avisale al equipo: reintentar no lo va a resolver.',
         );
+      } else if (caught instanceof InvalidAccessTokenError) {
+        // El login funcionó pero el token no se puede leer: es un problema del
+        // backend, no de la red, así que reintentar tampoco lo resuelve.
+        console.error('[backoffice] el login devolvió un token ilegible:', caught);
+        setError(
+          'El servidor respondió algo inesperado al iniciar sesión. ' +
+            'Avisale al equipo: reintentar no lo va a resolver.',
+        );
       } else {
         setError('No se pudo conectar con el servidor. Intentá de nuevo.');
       }
       setLoading(false);
     }
+  }
+
+  // Un admin ya logueado que entra a /login va directo al dashboard.
+  if (session) {
+    return <Navigate to="/" replace />;
   }
 
   const disabled = loading || locked;
@@ -98,7 +120,14 @@ export function LoginPage() {
           {loading ? 'Ingresando…' : 'Ingresar'}
         </button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error ? (
+        <p role="alert">
+          {error}
+          {lockedUntil && ` Podés volver a intentar a las ${formatTime(lockedUntil)}.`}
+        </p>
+      ) : (
+        endReason && <p role="status">{END_REASON_MESSAGES[endReason]}</p>
+      )}
     </main>
   );
 }

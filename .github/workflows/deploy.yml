@@ -75,13 +75,24 @@ jobs:
 
       # Los archivos con hash en el nombre (assets/) se cachean para siempre;
       # index.html y version.txt no se cachean, así cada deploy se ve al instante.
+      #
+      # El orden importa: primero los assets nuevos, después el index.html que
+      # los referencia y recién al final se borran los viejos. Al revés, quien
+      # abriera la página en el medio recibiría un index.html apuntando a un JS
+      # ya borrado y vería la pantalla en blanco.
+      #
+      # El bucket es exclusivo del backoffice: el --delete borra todo lo que no
+      # sea parte de este build (las imágenes de usuarios van a tds-group-2-assets).
       - name: Subir a S3
         run: |
-          aws s3 sync dist/ "s3://$BUCKET/" --delete \
+          aws s3 sync dist/ "s3://$BUCKET/" \
             --exclude index.html --exclude version.txt \
             --cache-control "public,max-age=31536000,immutable"
           aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
           aws s3 cp dist/version.txt "s3://$BUCKET/version.txt" --cache-control "no-cache"
+          aws s3 sync dist/ "s3://$BUCKET/" --delete \
+            --exclude index.html --exclude version.txt \
+            --cache-control "public,max-age=31536000,immutable"
 
       - name: Invalidar caché de CloudFront
         run: |

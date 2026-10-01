@@ -46,4 +46,11 @@ describe('App', () => {
       expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument(),
     );
   });
+
+  it('una ruta inexistente muestra "no encontrada" en vez de una página en blanco', () => {
+    render(<App initialPath="/no-existe" />);
+
+    expect(screen.getByRole('heading', { name: /no encontrada/i })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /volver al inicio/i })).toHaveAttribute('href', '/');
+  });
 });

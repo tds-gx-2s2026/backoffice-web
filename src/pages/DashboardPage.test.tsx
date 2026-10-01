@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
-import type { Session } from '../auth/AuthContext';
+import type { Session } from '../auth/useAuth';
 import { DashboardPage } from './DashboardPage';
 
 function renderDashboard(session: Session) {

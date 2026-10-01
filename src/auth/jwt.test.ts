@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeAccessToken } from './jwt';
+import { InvalidAccessTokenError, decodeAccessToken } from './jwt';
 
 function fakeJwt(payload: Record<string, unknown>): string {
   const base64Url = (input: string) =>
@@ -27,7 +27,17 @@ describe('decodeAccessToken', () => {
     expect(claims.sub).toBe('>>??>>??');
   });
 
-  it('token sin el formato esperado lanza error', () => {
-    expect(() => decodeAccessToken('no-es-un-jwt')).toThrow();
+  it('token sin el formato esperado lanza InvalidAccessTokenError', () => {
+    expect(() => decodeAccessToken('no-es-un-jwt')).toThrow(InvalidAccessTokenError);
+  });
+
+  it('payload que no es JSON lanza InvalidAccessTokenError', () => {
+    expect(() => decodeAccessToken('a.%%%.c')).toThrow(InvalidAccessTokenError);
+  });
+
+  it('payload sin rol reconocido lanza InvalidAccessTokenError', () => {
+    const token = fakeJwt({ sub: 'user-1', role: 'ROOT', sid: 's' });
+
+    expect(() => decodeAccessToken(token)).toThrow(InvalidAccessTokenError);
   });
 });

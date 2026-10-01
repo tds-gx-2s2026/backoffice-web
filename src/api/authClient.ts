@@ -53,6 +53,38 @@ export async function adminLogin(identifier: string, password: string): Promise<
   return response.json() as Promise<TokenPair>;
 }
 
+/**
+ * El servidor rechazó el refresh token (401 revocado/vencido, 403 cuenta
+ * suspendida). Distinto de una falla de red: solo esto termina la sesión.
+ */
+export class SessionRefreshError extends Error {
+  readonly status: number;
+
+  constructor(status: number) {
+    super(`El servidor rechazó la renovación de la sesión (${status})`);
+    this.name = 'SessionRefreshError';
+    this.status = status;
+  }
+}
+
+/**
+ * Pide un par nuevo. El backend rota el refresh token: el que se presenta
+ * queda revocado, así que el par devuelto reemplaza al anterior sí o sí.
+ */
+export async function refreshTokens(refreshToken: string): Promise<TokenPair> {
+  const response = await fetch(`${identityBase()}/auth/refresh`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ refreshToken }),
+  });
+
+  if (!response.ok) {
+    throw new SessionRefreshError(response.status);
+  }
+
+  return response.json() as Promise<TokenPair>;
+}
+
 export async function logout(accessToken: string): Promise<void> {
   await fetch(`${identityBase()}/auth/logout`, {
     method: 'POST',
