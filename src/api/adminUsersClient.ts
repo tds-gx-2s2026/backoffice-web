@@ -1,3 +1,4 @@
+import type { AdminRole } from '../auth/jwt';
 import { identityBase } from './authClient';
 
 export type ExportableStatus = 'ACTIVE' | 'SUSPENDED';
@@ -41,4 +42,62 @@ export async function exportUsersCsv(accessToken: string, filters: ExportUsersFi
   }
 
   return response.blob();
+}
+
+/** Estado de cuenta en Identity. El bloqueo administrativo es `SUSPENDED` (#54). */
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+
+/** Espejo de `AdminUserResponse` de identity-service. */
+export interface AdminUser {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string | null;
+  role: AdminRole;
+  status: AccountStatus;
+  /** Datos de la última suspensión: se conservan al reactivar (#162). */
+  suspensionReason: string | null;
+  suspendedAt: string | null;
+  suspendedBy: string | null;
+}
+
+export class AdminApiError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+  }
+}
+
+async function request(accessToken: string, path: string, init: RequestInit = {}): Promise<AdminUser> {
+  const response = await fetch(`${identityBase()}/admin/users${path}`, {
+    ...init,
+    headers: { Authorization: `Bearer ${accessToken}`, ...init.headers },
+  });
+
+  if (!response.ok) {
+    const body: { error?: string } = await response.json().catch(() => ({}));
+    throw new AdminApiError(response.status, body.error ?? 'No se pudo completar la acción');
+  }
+
+  return response.json() as Promise<AdminUser>;
+}
+
+/** Búsqueda exacta por ID, email o handle (no es el buscador de #53). */
+export function lookupUser(accessToken: string, query: string): Promise<AdminUser> {
+  return request(accessToken, `/lookup?q=${encodeURIComponent(query)}`);
+}
+
+export function suspendUser(accessToken: string, userId: string, reason: string): Promise<AdminUser> {
+  return request(accessToken, `/${encodeURIComponent(userId)}/suspend`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export function reactivateUser(accessToken: string, userId: string): Promise<AdminUser> {
+  return request(accessToken, `/${encodeURIComponent(userId)}/reactivate`, { method: 'POST' });
 }
