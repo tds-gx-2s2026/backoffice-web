@@ -226,4 +226,109 @@ describe('LoginPage', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent(/sesión expiró/i);
   });
+
+  describe('primer ingreso con contraseña temporal (#50)', () => {
+    function mustChange() {
+      vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
+        new authClient.AdminLoginError(
+          403,
+          'Tenés que cambiar la contraseña temporal antes de ingresar.',
+          undefined,
+          'PASSWORD_CHANGE_REQUIRED',
+        ),
+      );
+    }
+
+    it('pide la nueva contraseña y al guardarla entra al dashboard', async () => {
+      mustChange();
+      const changeSpy = vi.spyOn(authClient, 'changeTemporaryPassword').mockResolvedValue({
+        accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+        refreshToken: 'refresh-tok',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+      });
+      const user = userEvent.setup();
+      renderLoginPage();
+
+      await submitForm(user, 'nuevo@udesa.edu.ar', 'Temporal1234abcd');
+      expect(await screen.findByRole('heading', { name: /cambiá tu contraseña temporal/i })).toBeInTheDocument();
+      await user.type(screen.getByLabelText(/^nueva contraseña/i), 'NuevaClave123');
+      await user.type(screen.getByLabelText(/repetí la nueva contraseña/i), 'NuevaClave123');
+      await user.click(screen.getByRole('button', { name: /guardar y entrar/i }));
+
+      await waitFor(() => expect(screen.getByText('Dashboard')).toBeInTheDocument());
+      expect(changeSpy).toHaveBeenCalledWith(
+        'nuevo@udesa.edu.ar',
+        'Temporal1234abcd',
+        'NuevaClave123',
+        'NuevaClave123',
+      );
+    });
+
+    it('si las contraseñas no coinciden avisa sin llamar al backend', async () => {
+      mustChange();
+      const changeSpy = vi.spyOn(authClient, 'changeTemporaryPassword');
+      const user = userEvent.setup();
+      renderLoginPage();
+
+      await submitForm(user, 'nuevo@udesa.edu.ar', 'Temporal1234abcd');
+      await user.type(await screen.findByLabelText(/^nueva contraseña/i), 'NuevaClave123');
+      await user.type(screen.getByLabelText(/repetí la nueva contraseña/i), 'OtraClave123');
+      await user.click(screen.getByRole('button', { name: /guardar y entrar/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/no coinciden/i);
+      expect(changeSpy).not.toHaveBeenCalled();
+    });
+
+    it('muestra el error del backend (por ejemplo, temporal vencida)', async () => {
+      mustChange();
+      vi.spyOn(authClient, 'changeTemporaryPassword').mockRejectedValue(
+        new authClient.AdminLoginError(
+          403,
+          'La contraseña temporal venció. Pedile una nueva a un SuperAdmin.',
+          undefined,
+          'TEMPORARY_PASSWORD_EXPIRED',
+        ),
+      );
+      const user = userEvent.setup();
+      renderLoginPage();
+
+      await submitForm(user, 'nuevo@udesa.edu.ar', 'Temporal1234abcd');
+      await user.type(await screen.findByLabelText(/^nueva contraseña/i), 'NuevaClave123');
+      await user.type(screen.getByLabelText(/repetí la nueva contraseña/i), 'NuevaClave123');
+      await user.click(screen.getByRole('button', { name: /guardar y entrar/i }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/venció/i);
+      expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    });
+
+    it('la temporal vencida en el login muestra el mensaje sin pedir cambio', async () => {
+      vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
+        new authClient.AdminLoginError(
+          403,
+          'La contraseña temporal venció. Pedile una nueva a un SuperAdmin.',
+          undefined,
+          'TEMPORARY_PASSWORD_EXPIRED',
+        ),
+      );
+      const user = userEvent.setup();
+      renderLoginPage();
+
+      await submitForm(user, 'nuevo@udesa.edu.ar', 'Temporal1234abcd');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/pedile una nueva/i);
+      expect(screen.queryByRole('heading', { name: /cambiá tu contraseña/i })).not.toBeInTheDocument();
+    });
+
+    it('"Volver" regresa al formulario de ingreso', async () => {
+      mustChange();
+      const user = userEvent.setup();
+      renderLoginPage();
+
+      await submitForm(user, 'nuevo@udesa.edu.ar', 'Temporal1234abcd');
+      await user.click(await screen.findByRole('button', { name: /volver/i }));
+
+      expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+    });
+  });
 });

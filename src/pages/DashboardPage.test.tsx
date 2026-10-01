@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
 import type { Session } from '../auth/useAuth';
@@ -8,7 +9,9 @@ import { DashboardPage } from './DashboardPage';
 function renderDashboard(session: Session) {
   return render(
     <AuthContextTestProvider session={session}>
-      <DashboardPage />
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>
     </AuthContextTestProvider>,
   );
 }
@@ -41,7 +44,10 @@ describe('DashboardPage', () => {
       claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' },
     });
 
-    expect(screen.getByText(/gestión de administradores/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /gestión de administradores/i })).toHaveAttribute(
+      'href',
+      '/administradores',
+    );
   });
 
   it('el botón de cerrar sesión invoca logout del contexto', async () => {
@@ -52,7 +58,9 @@ describe('DashboardPage', () => {
         session={{ accessToken: 'a', refreshToken: 'r', claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' } }}
         onLogout={onLogout}
       >
-        <DashboardPage />
+        <MemoryRouter>
+          <DashboardPage />
+        </MemoryRouter>
       </AuthContextTestProvider>,
     );
 
