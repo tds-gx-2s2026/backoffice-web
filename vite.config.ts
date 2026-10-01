@@ -23,6 +23,27 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: './src/test/setup.ts',
+      // Gate de cobertura (udesa-x#220): `npm run test:coverage` falla por
+      // debajo del 85% en cualquiera de las 4 métricas. Se mide todo `src`
+      // salvo los tests, su soporte y el bootstrap de React (`main.tsx`).
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'json-summary'],
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: [
+          'src/**/*.test.{ts,tsx}',
+          'src/test/**',
+          'src/auth/AuthContextTestProvider.tsx',
+          'src/main.tsx',
+          'src/vite-env.d.ts',
+        ],
+        thresholds: {
+          statements: 85,
+          branches: 85,
+          functions: 85,
+          lines: 85,
+        },
+      },
     },
   }
 })
