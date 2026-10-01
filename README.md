@@ -44,7 +44,9 @@ npm run lint    # oxlint
   verificar la firma: es solo para decidir qué mostrar en la navegación. La
   autorización real la sigue haciendo el backend en cada request.
 - **Renovación automática de la sesión**: un minuto antes de que venza el
-  access token se pide un par nuevo a `POST /auth/refresh` (el backend rota el
+  access token (con tokens de 60 s o menos, a la mitad de su vida; nunca antes
+  de 5 s, y cada 60 s si el backend no manda un `expiresIn` válido, para no
+  entrar en loop) se pide un par nuevo a `POST /auth/refresh` (el backend rota el
   refresh token, así que hay un solo pedido en vuelo a la vez). Si el servidor
   lo rechaza (401/400 → "expirada", 403 → "suspendida") la sesión termina y el
   login avisa el motivo; sin red o con un 5xx la sesión se conserva y se

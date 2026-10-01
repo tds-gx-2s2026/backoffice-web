@@ -8,10 +8,9 @@ import {
   type TokenPair,
 } from '../api/authClient';
 import { InvalidAccessTokenError, decodeAccessToken } from './jwt';
+import { refreshDelayMs } from './refreshDelay';
 import { AuthContext, type Session, type SessionEndReason } from './useAuth';
 
-/** Se renueva un minuto antes de que venza el access token. */
-const REFRESH_MARGIN_MS = 60_000;
 /** Sin red no se pierde la sesión: se vuelve a intentar más tarde. */
 const RETRY_AFTER_FAILURE_MS = 30_000;
 
@@ -29,7 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Los refs reflejan el estado sin esperar a un render: refresh y authFetch
   // los leen desde callbacks asíncronos donde el state del closure ya es viejo.
   const sessionRef = useRef<Session | null>(null);
-  const expiresAtRef = useRef(0);
+  const refreshAtRef = useRef(0);
   const refreshingRef = useRef<Promise<Session | null> | null>(null);
 
   const apply = useCallback((pair: TokenPair): Session => {
@@ -39,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       claims: decodeAccessToken(pair.accessToken),
     };
     sessionRef.current = next;
-    expiresAtRef.current = Date.now() + pair.expiresIn * 1000;
+    refreshAtRef.current = Date.now() + refreshDelayMs(pair.expiresIn);
     setSession(next);
     return next;
   }, []);
@@ -107,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
       }, delayMs);
     };
-    schedule(Math.max(expiresAtRef.current - Date.now() - REFRESH_MARGIN_MS, 0));
+    schedule(Math.max(refreshAtRef.current - Date.now(), 0));
     return () => {
       cancelled = true;
       clearTimeout(timer);

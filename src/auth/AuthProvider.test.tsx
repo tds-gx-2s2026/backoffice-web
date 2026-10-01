@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as authClient from '../api/authClient';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
@@ -93,46 +93,111 @@ describe('AuthProvider: renovación de sesión', () => {
     return hook;
   }
 
+  // Timers falsos: la renovación se programa a minutos vista y así se puede
+  // avanzar el reloj sin esperar, y detectar un loop sin colgar la suite.
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
-  it('renueva sola antes de que venza el access token', async () => {
-    // expiresIn 60s = dentro del margen de 1 minuto: se renueva enseguida.
-    const refreshSpy = vi.spyOn(authClient, 'refreshTokens').mockResolvedValue(pair(2));
-    const { result } = await loggedIn(60);
+  async function advance(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  }
 
-    await waitFor(() => expect(result.current.session?.refreshToken).toBe('refresh-2'));
+  it('renueva sola un minuto antes de que venza el access token', async () => {
+    const refreshSpy = vi.spyOn(authClient, 'refreshTokens').mockResolvedValue(pair(2));
+    const { result } = await loggedIn(900);
+
+    await advance(839_000);
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    await advance(1_000);
     expect(refreshSpy).toHaveBeenCalledOnce();
     expect(refreshSpy).toHaveBeenCalledWith('refresh-1');
+    expect(result.current.session?.refreshToken).toBe('refresh-2');
+  });
+
+  it('con un token de 60 s renueva a la mitad de su vida y no entra en loop', async () => {
+    const refreshSpy = vi
+      .spyOn(authClient, 'refreshTokens')
+      .mockResolvedValueOnce(pair(2, 60))
+      .mockResolvedValueOnce(pair(3, 60));
+    await loggedIn(60);
+
+    await advance(1_000);
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    await advance(29_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    // La sesión nueva no dispara otra renovación inmediata.
+    await advance(1_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    await advance(29_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin un expiresIn válido renueva cada minuto, sin loop', async () => {
+    const withoutExpiry = (n: number) =>
+      ({ ...pair(n), expiresIn: undefined }) as unknown as authClient.TokenPair;
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue(withoutExpiry(1));
+    const refreshSpy = vi.spyOn(authClient, 'refreshTokens').mockResolvedValue(withoutExpiry(2));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    await act(async () => {
+      await result.current.login('mod@udesa.edu.ar', 'Password123');
+    });
+
+    await advance(59_000);
+    expect(refreshSpy).not.toHaveBeenCalled();
+
+    await advance(1_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
+
+    await advance(1_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
   });
 
   it('si el servidor rechaza la renovación, la sesión termina como expirada', async () => {
     vi.spyOn(authClient, 'refreshTokens').mockRejectedValue(new authClient.SessionRefreshError(401));
-    const { result } = await loggedIn(60);
+    const { result } = await loggedIn();
 
-    await waitFor(() => expect(result.current.session).toBeNull());
+    await advance(840_000);
+
+    expect(result.current.session).toBeNull();
     expect(result.current.endReason).toBe('expired');
   });
 
   it('un 403 al renovar termina la sesión como suspendida', async () => {
     vi.spyOn(authClient, 'refreshTokens').mockRejectedValue(new authClient.SessionRefreshError(403));
-    const { result } = await loggedIn(60);
+    const { result } = await loggedIn();
 
-    await waitFor(() => expect(result.current.endReason).toBe('suspended'));
+    await advance(840_000);
+
+    expect(result.current.endReason).toBe('suspended');
     expect(result.current.session).toBeNull();
   });
 
-  it('sin red la sesión no se pierde', async () => {
+  it('sin red la sesión no se pierde y se reintenta a los 30 s', async () => {
     const refreshSpy = vi
       .spyOn(authClient, 'refreshTokens')
       .mockRejectedValue(new TypeError('Failed to fetch'));
-    const { result } = await loggedIn(60);
+    const { result } = await loggedIn();
 
-    await waitFor(() => expect(refreshSpy).toHaveBeenCalled());
+    await advance(840_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(1);
     expect(result.current.session?.refreshToken).toBe('refresh-1');
     expect(result.current.endReason).toBeNull();
+
+    await advance(30_000);
+    expect(refreshSpy).toHaveBeenCalledTimes(2);
   });
 
   it('authFetch ante un 401 renueva una vez y reintenta con el token nuevo', async () => {
@@ -206,7 +271,8 @@ describe('AuthProvider: renovación de sesión', () => {
       }),
     );
     vi.spyOn(authClient, 'logout').mockResolvedValue(undefined);
-    const { result } = await loggedIn(60);
+    const { result } = await loggedIn();
+    await advance(840_000);
 
     await act(async () => {
       await result.current.logout();
