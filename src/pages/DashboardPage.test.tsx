@@ -50,6 +50,19 @@ describe('DashboardPage', () => {
     );
   });
 
+  it.each(['MODERATOR', 'SUPERADMIN'] as const)('%s ve el acceso a Bloqueo de usuarios', (role) => {
+    renderDashboard({
+      accessToken: 'a',
+      refreshToken: 'r',
+      claims: { sub: 'u1', role, sid: 's1' },
+    });
+
+    expect(screen.getByRole('link', { name: /bloqueo de usuarios/i })).toHaveAttribute(
+      'href',
+      '/usuarios',
+    );
+  });
+
   it('el botón de cerrar sesión invoca logout del contexto', async () => {
     const onLogout = vi.fn();
     const user = userEvent.setup();

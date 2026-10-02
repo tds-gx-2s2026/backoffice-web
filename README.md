@@ -87,6 +87,27 @@ o handle (texto parcial) y por estado (activos, suspendidos o ambos) y descarga
 - Contrato: `GET <base>/api/identity/admin/users/export?q=&status=`
   (identity-service#50 y udesa-x#230).
 
+## Bloqueo de usuarios (#54/#165)
+
+En el dashboard, `MODERATOR` y `SUPERADMIN` ven el acceso a **Bloqueo de usuarios**
+(`/usuarios`):
+
+1. **Búsqueda exacta** por ID, email o handle. No es el buscador de #53.
+2. **Bloquear** con motivo obligatorio (CA.1): el botón queda deshabilitado
+   mientras el motivo esté vacío o sea solo espacios, con el mismo máximo de 500
+   caracteres que el backend. Pide confirmación antes de enviar.
+3. **Reactivar** una cuenta bloqueada, también con confirmación.
+
+- **La matriz de permisos no se replica en el cliente.** Quién puede actuar
+  sobre quién lo decide Identity (#162); la pantalla muestra el `403` con el
+  motivo que devuelve el backend. Así no hay dos lugares que mantener.
+- **Los textos libres se decodifican al mostrarlos.** Identity guarda motivo y
+  nombre con las entidades HTML escapadas; React ya escapa al renderizar, así
+  que sin decodificar se vería `&amp;` literal.
+- Contrato: `GET <base>/api/identity/admin/users/lookup?q=` y
+  `POST <base>/api/identity/admin/users/{id}/suspend|reactivate`
+  (identity-service#48 y udesa-x#227).
+
 ## Gateway (#202)
 
 Todo el tráfico sale por una sola base: el Gateway expone su contrato bajo

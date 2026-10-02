@@ -24,7 +24,9 @@ export function DashboardPage() {
       </header>
       <nav>
         <ul>
-          <li>Moderación (próximamente)</li>
+          <li>
+            <Link to="/usuarios">Bloqueo de usuarios</Link>
+          </li>
           {isSuperAdmin && (
             <li>
               <Link to="/administradores">Gestión de administradores</Link>
