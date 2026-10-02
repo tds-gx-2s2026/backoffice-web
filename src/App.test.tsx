@@ -53,4 +53,29 @@ describe('App', () => {
     expect(screen.getByRole('heading', { name: /no encontrada/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /volver al inicio/i })).toHaveAttribute('href', '/');
   });
+
+  it('sin sesión, entrar a "/usuarios" redirige al login', () => {
+    render(<App initialPath="/usuarios" />);
+
+    expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+  });
+
+  it('desde el dashboard se llega a la pantalla de bloqueo de usuarios', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'mod@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await user.click(await screen.findByRole('link', { name: /bloqueo de usuarios/i }));
+
+    expect(screen.getByRole('heading', { name: /bloqueo de usuarios/i })).toBeInTheDocument();
+  });
 });
