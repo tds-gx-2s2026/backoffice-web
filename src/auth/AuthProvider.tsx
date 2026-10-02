@@ -3,6 +3,7 @@ import {
   GatewayConfigError,
   SessionRefreshError,
   adminLogin,
+  changeTemporaryPassword,
   logout as apiLogout,
   refreshTokens,
   type TokenPair,
@@ -122,6 +123,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [apply],
   );
 
+  const completeFirstLogin = useCallback(
+    async (identifier: string, temporaryPassword: string, newPassword: string, confirm: string) => {
+      const pair = await changeTemporaryPassword(identifier, temporaryPassword, newPassword, confirm);
+      apply(pair);
+      setEndReason(null);
+    },
+    [apply],
+  );
+
   const logout = useCallback(async () => {
     const current = sessionRef.current;
     end(null);
@@ -171,8 +181,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ session, endReason, login, logout, authFetch }),
-    [session, endReason, login, logout, authFetch],
+    () => ({ session, endReason, login, completeFirstLogin, logout, authFetch }),
+    [session, endReason, login, completeFirstLogin, logout, authFetch],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { AuthContext, type Session, type SessionEndReason } from './useAuth';
+import { AuthContext, type AuthContextValue, type Session, type SessionEndReason } from './useAuth';
 
 /**
  * Helper de test: inyecta una sesión arbitraria (o null) sin pasar por un
@@ -9,11 +9,13 @@ export function AuthContextTestProvider({
   session,
   endReason = null,
   onLogout,
+  authFetch,
   children,
 }: {
   session: Session | null;
   endReason?: SessionEndReason | null;
   onLogout?: () => void;
+  authFetch?: AuthContextValue['authFetch'];
   children: ReactNode;
 }) {
   return (
@@ -22,10 +24,11 @@ export function AuthContextTestProvider({
         session,
         endReason,
         login: async () => {},
+        completeFirstLogin: async () => {},
         logout: async () => {
           onLogout?.();
         },
-        authFetch: (url, init) => fetch(url, init),
+        authFetch: authFetch ?? ((url, init) => fetch(url, init)),
       }}
     >
       {children}

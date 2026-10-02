@@ -44,7 +44,10 @@ describe('DashboardPage', () => {
       claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' },
     });
 
-    expect(screen.getByText(/gestión de administradores/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /gestión de administradores/i })).toHaveAttribute(
+      'href',
+      '/administradores',
+    );
   });
 
   it.each(['MODERATOR', 'SUPERADMIN'] as const)('%s ve el acceso a Bloqueo de usuarios', (role) => {

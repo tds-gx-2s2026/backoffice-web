@@ -27,7 +27,11 @@ export function DashboardPage() {
           <li>
             <Link to="/usuarios">Bloqueo de usuarios</Link>
           </li>
-          {isSuperAdmin && <li>Gestión de administradores (próximamente)</li>}
+          {isSuperAdmin && (
+            <li>
+              <Link to="/administradores">Gestión de administradores</Link>
+            </li>
+          )}
         </ul>
       </nav>
       {/* CA.2 de #57: solo SUPERADMIN ve la exportación. El backend igual la restringe. */}
