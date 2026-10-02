@@ -99,15 +99,16 @@ describe('LoginPage', () => {
   it('cuenta bloqueada se rehabilita sola al cumplirse lockedUntil (CA.3)', async () => {
     // Usa un lockedUntil real, a pocos ms, en vez de fake timers: la
     // combinación de fake timers + userEvent + React 19 se cuelga en este
-    // entorno de test, y esperar 50ms reales prueba el mismo código.
-    const lockedUntil = new Date(Date.now() + 300).toISOString();
-    vi.spyOn(authClient, 'adminLogin').mockRejectedValue(
-      new authClient.AdminLoginError(
+    // entorno de test, y esperar un segundo real prueba el mismo código.
+    // Se calcula al rechazar y no al armar el mock: en un runner lento tipear
+    // el formulario puede tardar más que el bloqueo y llegaría ya vencido.
+    vi.spyOn(authClient, 'adminLogin').mockImplementation(async () => {
+      throw new authClient.AdminLoginError(
         423,
         'Cuenta bloqueada temporalmente. Reintentá en 30 minutos.',
-        lockedUntil,
-      ),
-    );
+        new Date(Date.now() + 1000).toISOString(),
+      );
+    });
     const user = userEvent.setup();
     renderLoginPage();
 
@@ -116,7 +117,9 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('bloqueada');
     expect(screen.getByRole('button', { name: /ingresar/i })).toBeDisabled();
 
-    await waitFor(() => expect(screen.getByRole('button', { name: /ingresar/i })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: /ingresar/i })).toBeEnabled(), {
+      timeout: 3000,
+    });
 
     expect(screen.getByLabelText(/email o usuario/i)).toBeEnabled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
