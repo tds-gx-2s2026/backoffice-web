@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AdminApiError,
   createAdmin,
@@ -10,6 +9,7 @@ import {
   type TemporaryCredential,
 } from '../api/adminsClient';
 import { useAuth } from '../auth/useAuth';
+import { AppShell } from '../components/AppShell';
 
 const ROLE_LABELS: Record<ManagedRole, string> = {
   MODERATOR: 'Moderador',
@@ -32,6 +32,14 @@ function describeStatus(admin: AdminAccount): string {
     return 'Contraseña temporal vencida';
   }
   return `Pendiente de primer ingreso (vence ${formatDateTime(expiresAt)})`;
+}
+
+/** Color del estado en la tabla; el texto lo sigue dando describeStatus. */
+function statusTone(admin: AdminAccount): 'ok' | 'warn' | 'danger' {
+  if (admin.status === 'SUSPENDED') {
+    return 'danger';
+  }
+  return admin.mustChangePassword ? 'warn' : 'ok';
 }
 
 function errorMessage(caught: unknown): string {
@@ -128,36 +136,36 @@ export function AdminsPage() {
   }
 
   return (
-    <main>
-      <p>
-        <Link to="/">← Volver al inicio</Link>
-      </p>
-      <h1>Gestión de administradores</h1>
+    <AppShell>
+      <header className="page-header">
+        <h1>Gestión de administradores</h1>
+        <p className="page-lead">Alta de moderadores y superadmins, y sus contraseñas temporales.</p>
+      </header>
 
       {credential && (
-        <section aria-labelledby="credential-title">
+        <section className="card card-credential" aria-labelledby="credential-title">
           <h2 id="credential-title">Contraseña temporal de {credential.admin.email}</h2>
-          <p>
-            <code>{credential.temporaryPassword}</code>{' '}
-            <button type="button" onClick={() => void handleCopy(credential.temporaryPassword)}>
+          <p className="credential-row">
+            <code className="credential-code">{credential.temporaryPassword}</code>
+            <button type="button" className="button button-ghost" onClick={() => void handleCopy(credential.temporaryPassword)}>
               {copied ? 'Copiada' : 'Copiar'}
             </button>
           </p>
-          <p>
+          <p className="muted">
             Pasásela al nuevo administrador: no se va a volver a mostrar. Vence el{' '}
             {formatDateTime(credential.temporaryPasswordExpiresAt)} y en su primer ingreso va a
             tener que cambiarla.
           </p>
-          <button type="button" onClick={() => setCredential(null)}>
+          <button type="button" className="button button-primary" onClick={() => setCredential(null)}>
             Listo
           </button>
         </section>
       )}
 
-      <section aria-labelledby="create-title">
+      <section className="card" aria-labelledby="create-title">
         <h2 id="create-title">Nuevo administrador</h2>
-        <form onSubmit={(event) => void handleCreate(event)}>
-          <label>
+        <form className="form-grid" onSubmit={(event) => void handleCreate(event)}>
+          <label className="field">
             Email
             <input
               type="email"
@@ -167,7 +175,7 @@ export function AdminsPage() {
               required
             />
           </label>
-          <label>
+          <label className="field">
             Usuario
             <input
               value={username}
@@ -177,7 +185,7 @@ export function AdminsPage() {
               required
             />
           </label>
-          <label>
+          <label className="field">
             Nombre visible
             <input
               value={displayName}
@@ -186,7 +194,7 @@ export function AdminsPage() {
               required
             />
           </label>
-          <label>
+          <label className="field">
             Rol
             <select
               value={role}
@@ -197,56 +205,63 @@ export function AdminsPage() {
               <option value="SUPERADMIN">{ROLE_LABELS.SUPERADMIN}</option>
             </select>
           </label>
-          <button type="submit" disabled={saving}>
+          <button type="submit" className="button button-primary" disabled={saving}>
             {saving ? 'Creando…' : 'Crear administrador'}
           </button>
         </form>
-        {formError && <p role="alert">{formError}</p>}
+        {formError && <p role="alert" className="notice notice-error">{formError}</p>}
       </section>
 
-      <section aria-labelledby="list-title">
+      <section className="card" aria-labelledby="list-title">
         <h2 id="list-title">Administradores</h2>
-        {listError && <p role="alert">{listError}</p>}
-        {admins === null && !listError && <p>Cargando…</p>}
+        {listError && <p role="alert" className="notice notice-error">{listError}</p>}
+        {admins === null && !listError && <p className="muted">Cargando…</p>}
         {admins && (
-          <table>
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Email</th>
-                <th>Usuario</th>
-                <th>Rol</th>
-                <th>Estado</th>
-                <th>
-                  <span className="visually-hidden">Acciones</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {admins.map((admin) => (
-                <tr key={admin.id}>
-                  <td>{admin.displayName}</td>
-                  <td>{admin.email}</td>
-                  <td>{admin.username}</td>
-                  <td>{ROLE_LABELS[admin.role]}</td>
-                  <td>{describeStatus(admin)}</td>
-                  <td>
-                    {admin.mustChangePassword && (
-                      <button
-                        type="button"
-                        onClick={() => void handleRegenerate(admin)}
-                        aria-label={`Generar nueva contraseña para ${admin.email}`}
-                      >
-                        Generar nueva contraseña
-                      </button>
-                    )}
-                  </td>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Nombre</th>
+                  <th>Email</th>
+                  <th>Usuario</th>
+                  <th>Rol</th>
+                  <th>Estado</th>
+                  <th>
+                    <span className="visually-hidden">Acciones</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {admins.map((admin) => (
+                  <tr key={admin.id}>
+                    <td>{admin.displayName}</td>
+                    <td className="mono">{admin.email}</td>
+                    <td className="mono">{admin.username}</td>
+                    <td>{ROLE_LABELS[admin.role]}</td>
+                    <td>
+                      <span className={`status status-${statusTone(admin)}`}>
+                        {describeStatus(admin)}
+                      </span>
+                    </td>
+                    <td>
+                      {admin.mustChangePassword && (
+                        <button
+                          type="button"
+                          className="button button-ghost button-small"
+                          onClick={() => void handleRegenerate(admin)}
+                          aria-label={`Generar nueva contraseña para ${admin.email}`}
+                        >
+                          Generar nueva contraseña
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
-    </main>
+    </AppShell>
   );
 }

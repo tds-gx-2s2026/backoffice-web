@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import {
   AdminApiError,
   lookupUser,
@@ -9,6 +8,7 @@ import {
 } from '../api/adminUsersClient';
 import { GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
+import { AppShell } from '../components/AppShell';
 
 /** Mismo límite que `SuspendUserRequest` en identity-service. */
 const MAX_REASON_LENGTH = 500;
@@ -17,6 +17,12 @@ const STATUS_LABELS: Record<AdminUser['status'], string> = {
   ACTIVE: 'Activa',
   SUSPENDED: 'Bloqueada',
   DELETED: 'Eliminada',
+};
+
+const STATUS_TONES: Record<AdminUser['status'], 'ok' | 'warn' | 'danger'> = {
+  ACTIVE: 'ok',
+  SUSPENDED: 'danger',
+  DELETED: 'warn',
 };
 
 type Pending = 'suspend' | 'reactivate' | null;
@@ -119,43 +125,45 @@ export function UserSuspensionPage() {
   }
 
   return (
-    <main>
-      <header>
+    <AppShell>
+      <header className="page-header">
         <h1>Bloqueo de usuarios</h1>
-        <Link to="/">Volver al inicio</Link>
+        <p className="page-lead">Suspensión administrativa de cuentas de udesa-x, con motivo obligatorio.</p>
       </header>
 
-      <form onSubmit={handleSearch}>
-        <label>
-          ID, email o handle
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            disabled={loading}
-            placeholder="@usuario"
-            required
-          />
-        </label>
-        <button type="submit" disabled={loading || query.trim() === ''}>
-          Buscar
-        </button>
-      </form>
-
-      {error && <p role="alert">{error}</p>}
-      {notice && <p role="status">{notice}</p>}
+      <section className="card" aria-labelledby="search-title">
+        <h2 id="search-title">Buscar cuenta</h2>
+        <form className="form-row" onSubmit={handleSearch}>
+          <label className="field field-grow">
+            ID, email o handle
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              disabled={loading}
+              placeholder="@usuario"
+              required
+            />
+          </label>
+          <button type="submit" className="button button-primary" disabled={loading || query.trim() === ''}>
+            Buscar
+          </button>
+        </form>
+        {error && <p role="alert" className="notice notice-error">{error}</p>}
+        {notice && <p role="status" className="notice">{notice}</p>}
+      </section>
 
       {target && (
-        <section aria-label="Cuenta encontrada">
-          <h2>{target.username}</h2>
-          <dl>
+        <section className="card" aria-label="Cuenta encontrada">
+          <h2 className="mono">{target.username}</h2>
+          <dl className="detail-list">
             <dt>Nombre</dt>
             <dd>{target.displayName ? decodeEntities(target.displayName) : '—'}</dd>
             <dt>Email</dt>
-            <dd>{target.email}</dd>
+            <dd className="mono">{target.email}</dd>
             <dt>Rol</dt>
             <dd>{target.role}</dd>
             <dt>Estado</dt>
-            <dd>{STATUS_LABELS[target.status]}</dd>
+            <dd className={`status status-${STATUS_TONES[target.status]}`}>{STATUS_LABELS[target.status]}</dd>
             {target.suspensionReason && (
               <>
                 <dt>Motivo del último bloqueo</dt>
@@ -171,54 +179,76 @@ export function UserSuspensionPage() {
           </dl>
 
           {pending === null && target.status === 'ACTIVE' && (
-            <div>
-              <label>
+            <div className="form-stack">
+              <label className="field">
                 Motivo del bloqueo
                 <textarea
                   value={reason}
                   onChange={(event) => setReason(event.target.value)}
                   maxLength={MAX_REASON_LENGTH}
                   disabled={loading}
+                  rows={3}
                   required
                 />
               </label>
-              <p>
+              <p className="muted field-hint">
                 {reason.length}/{MAX_REASON_LENGTH}
               </p>
               {/* CA.1: sin motivo no se puede ejecutar el bloqueo. */}
-              <button
-                type="button"
-                onClick={() => setPending('suspend')}
-                disabled={loading || reason.trim() === ''}
-              >
-                Bloquear usuario
-              </button>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="button button-danger"
+                  onClick={() => setPending('suspend')}
+                  disabled={loading || reason.trim() === ''}
+                >
+                  Bloquear usuario
+                </button>
+              </div>
             </div>
           )}
 
           {pending === null && target.status === 'SUSPENDED' && (
-            <button type="button" onClick={() => setPending('reactivate')} disabled={loading}>
-              Reactivar cuenta
-            </button>
+            <div className="form-actions">
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => setPending('reactivate')}
+                disabled={loading}
+              >
+                Reactivar cuenta
+              </button>
+            </div>
           )}
 
           {pending !== null && (
-            <div role="group" aria-label="Confirmación">
+            <div
+              role="group"
+              aria-label="Confirmación"
+              className={pending === 'suspend' ? 'confirm-box confirm-box-danger' : 'confirm-box'}
+            >
               <p>
                 {pending === 'suspend'
                   ? `¿Bloquear a ${target.username}? Va a perder el acceso de inmediato y se cierran todas sus sesiones.`
                   : `¿Reactivar a ${target.username}? Va a tener que volver a iniciar sesión.`}
               </p>
-              <button type="button" onClick={() => confirm(target)} disabled={loading}>
-                {pending === 'suspend' ? 'Confirmar bloqueo' : 'Confirmar reactivación'}
-              </button>
-              <button type="button" onClick={() => setPending(null)} disabled={loading}>
-                Cancelar
-              </button>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className={pending === 'suspend' ? 'button button-danger' : 'button button-primary'}
+                  onClick={() => confirm(target)}
+                  disabled={loading}
+                >
+                  {pending === 'suspend' ? 'Confirmar bloqueo' : 'Confirmar reactivación'}
+                </button>
+                <button type="button" className="button button-ghost" onClick={() => setPending(null)} disabled={loading}>
+                  Cancelar
+                </button>
+              </div>
             </div>
           )}
         </section>
       )}
-    </main>
+    </AppShell>
   );
 }

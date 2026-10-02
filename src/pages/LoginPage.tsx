@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { AdminLoginError, GatewayConfigError, PASSWORD_CHANGE_REQUIRED } from '../api/authClient';
 import { InvalidAccessTokenError } from '../auth/jwt';
 import { useAuth, type SessionEndReason } from '../auth/useAuth';
+import { AuthLayout } from '../components/AuthLayout';
 import { FirstPasswordForm } from './FirstPasswordForm';
 
 const END_REASON_MESSAGES: Record<SessionEndReason, string> = {
@@ -110,10 +111,11 @@ export function LoginPage() {
   const disabled = loading || locked;
 
   return (
-    <main>
+    <AuthLayout>
       <h1>Backoffice — Ingreso de administradores</h1>
-      <form onSubmit={(event) => void handleSubmit(event)}>
-        <label>
+      <p className="muted">Solo para cuentas de moderación y superadmin.</p>
+      <form className="form-stack" onSubmit={(event) => void handleSubmit(event)}>
+        <label className="field">
           Email o usuario
           <input
             value={identifier}
@@ -123,7 +125,7 @@ export function LoginPage() {
             required
           />
         </label>
-        <label>
+        <label className="field">
           Contraseña
           <input
             type="password"
@@ -134,18 +136,18 @@ export function LoginPage() {
             required
           />
         </label>
-        <button type="submit" disabled={disabled}>
+        <button type="submit" className="button button-primary button-block" disabled={disabled}>
           {loading ? 'Ingresando…' : 'Ingresar'}
         </button>
       </form>
       {error ? (
-        <p role="alert">
+        <p role="alert" className="notice notice-error">
           {error}
           {lockedUntil && ` Podés volver a intentar a las ${formatTime(lockedUntil)}.`}
         </p>
       ) : (
-        endReason && <p role="status">{END_REASON_MESSAGES[endReason]}</p>
+        endReason && <p role="status" className="notice">{END_REASON_MESSAGES[endReason]}</p>
       )}
-    </main>
+    </AuthLayout>
   );
 }
