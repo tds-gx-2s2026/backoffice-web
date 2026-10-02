@@ -295,7 +295,8 @@ a.nav-link.active {
 }
 
 .field input,
-.field select {
+.field select,
+.field textarea {
   font: inherit;
   font-size: 0.95rem;
   font-weight: 400;
@@ -307,20 +308,29 @@ a.nav-link.active {
   border-radius: var(--radius-small);
 }
 
+.field textarea {
+  height: auto;
+  padding: 8px 12px;
+  resize: vertical;
+}
+
 .field input:hover,
-.field select:hover {
+.field select:hover,
+.field textarea:hover {
   border-color: var(--muted);
 }
 
 .field input:focus-visible,
-.field select:focus-visible {
+.field select:focus-visible,
+.field textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -1px;
   border-color: var(--accent);
 }
 
 .field input:disabled,
-.field select:disabled {
+.field select:disabled,
+.field textarea:disabled {
   opacity: 0.6;
 }
 
@@ -355,6 +365,48 @@ a.nav-link.active {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.field-hint {
+  margin-top: -10px;
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+/* Ficha de una cuenta: etiqueta a la izquierda, valor a la derecha. */
+.detail-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 20px;
+  margin: 0;
+}
+
+.detail-list dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.detail-list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.detail-list dd.status {
+  justify-self: start;
+}
+
+.confirm-box {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.confirm-box-danger {
+  background: var(--danger-bg);
+  border-color: transparent;
 }
 
 /* ---------- Botones ---------- */
@@ -397,6 +449,16 @@ a.nav-link.active {
 
 .button-ghost:hover:not(:disabled) {
   border-color: var(--muted);
+}
+
+.button-danger {
+  color: var(--danger);
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
+
+.button-danger:hover:not(:disabled) {
+  background: var(--surface);
 }
 
 .button-chalk {
