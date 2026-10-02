@@ -178,8 +178,9 @@ Contrato y decisiones en la spec de identity-service
 
 ## Deploy (#219)
 
-Cada merge a `main` de este repo construye el bundle y lo sube a S3 detrás de
-CloudFront (`.github/workflows/deploy.yml`). Rollback: Actions → Deploy → Run
+Cada merge a `main` de este repo, una vez que CI pasa, construye el bundle y lo
+sube a S3 detrás de CloudFront (`.github/workflows/deploy.yml`). Si CI falla, no
+se despliega. Rollback: Actions → Deploy → Run
 workflow con el SHA completo del commit a redesplegar.
 
 - **El bucket `tds-group-2-frontend` es exclusivo del Backoffice.** El deploy
