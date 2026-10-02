@@ -98,9 +98,10 @@ screenshot y video en `test-results/` y un reporte en `playwright-report/`
   login avisa el motivo; sin red o con un 5xx la sesión se conserva y se
   reintenta en 30 s. Las pantallas nuevas deben pedir datos con `authFetch`
   (de `useAuth`), que ante un 401 renueva una vez y reintenta una vez.
-- **Navegación por rol**: implementación mínima a modo de ejemplo (un ítem de
-  nav solo visible para `SUPERADMIN`), ya que las pantallas de moderación/
-  administración todavía no están especificadas en otras historias.
+- **Navegación por rol**: `/usuarios` (bloqueo de usuarios) está disponible
+  para cualquier sesión de administrador, y `/administradores` solo para
+  `SUPERADMIN`, tanto en la navegación como en la ruta (`ProtectedRoute`). El
+  backend vuelve a validar el rol en cada pedido.
 
 ## Exportar usuarios (#57/#170)
 
