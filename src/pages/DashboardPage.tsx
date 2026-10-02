@@ -24,8 +24,8 @@ export function DashboardPage() {
         <ExportUsersPanel accessToken={session.accessToken} />
       ) : (
         <section className="card card-empty">
-          <h2>Todavía no hay tareas para tu rol</h2>
-          <p className="muted">Las herramientas de moderación van a aparecer acá cuando estén listas.</p>
+          <h2>Moderación de cuentas</h2>
+          <p className="muted">Desde Bloqueo de usuarios podés buscar una cuenta y bloquearla o reactivarla.</p>
         </section>
       )}
     </AppShell>

@@ -205,21 +205,6 @@ a.nav-link.active {
   outline-color: var(--chalk);
 }
 
-.nav-link-soon {
-  color: var(--board-muted);
-  cursor: default;
-}
-
-.soon-tag {
-  font-family: var(--mono);
-  font-size: 0.65rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 1px 6px;
-  border: 1px dashed var(--board-muted);
-  border-radius: 999px;
-}
-
 .sidebar-footer {
   display: grid;
   gap: 10px;

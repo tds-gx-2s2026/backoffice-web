@@ -29,6 +29,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Inicio
               </NavLink>
             </li>
+            <li>
+              <NavLink to="/usuarios" className="nav-link">
+                Bloqueo de usuarios
+              </NavLink>
+            </li>
             {isSuperAdmin && (
               <li>
                 <NavLink to="/administradores" className="nav-link">
@@ -36,11 +41,6 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </NavLink>
               </li>
             )}
-            <li>
-              <span className="nav-link nav-link-soon" aria-disabled="true">
-                Moderación <span className="soon-tag">Próximamente</span>
-              </span>
-            </li>
           </ul>
         </nav>
         <p className="role-badge">Rol: {session.claims.role}</p>
