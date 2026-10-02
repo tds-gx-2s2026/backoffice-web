@@ -83,7 +83,7 @@ test('golden path del superadmin: login, administradores, exportación y logout'
   ).toHaveCount(1);
 
   // Acción administrativa de Sprint 7: exportación CSV (#57).
-  await page.getByRole('link', { name: '← Volver al inicio' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Descargar CSV' }).click();
   const file = await download;
