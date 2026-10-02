@@ -50,6 +50,35 @@ el mismo número que el gate acaba de controlar. Lo publica el job
 (udesa-x#220). El script que lo publica tiene tests
 (`.github/scripts/coverage-badge.test.sh`) que corren en cada PR.
 
+### E2E del golden path (udesa-x#205)
+
+`e2e/golden-path.e2e.ts` abre un Chromium real con Playwright contra el entorno
+desplegado (por defecto `https://tds-group-2.tds-linar.udesa.edu.ar`) y recorre:
+
+1. Sin sesión, `/` y `/administradores` mandan al login.
+2. Un usuario común (rol `USER`) recibe 403 y no entra.
+3. Un SUPERADMIN entra, ve su rol, abre la gestión de administradores (lectura
+   real contra Identity), descarga el CSV de usuarios y verifica sus columnas,
+   cierra sesión y comprueba que el token anterior ya no sirve (401).
+
+Sólo lee datos: no crea ni modifica cuentas, así que se puede repetir sin
+limpieza. Las credenciales llegan por variables de entorno y **nunca se
+commitean**; un escenario sin sus variables se saltea en vez de fallar.
+
+```bash
+npx playwright install chromium   # una sola vez
+E2E_ADMIN_IDENTIFIER=... E2E_ADMIN_PASSWORD=... \
+E2E_USER_IDENTIFIER=... E2E_USER_PASSWORD=... \
+npm run e2e
+# Otro entorno: E2E_BASE_URL=http://localhost:8082 npm run e2e
+```
+
+**Cuándo se corre:** a mano antes de cada release o demo, contra la versión
+desplegada (`/version.txt` dice el commit). No corre en cada PR (#185): depende
+del entorno y de cuentas reales. Ante un fallo, Playwright guarda trace,
+screenshot y video en `test-results/` y un reporte en `playwright-report/`
+(`npx playwright show-report`).
+
 ## Decisiones de esta historia
 
 - **Sesión en memoria, no en `localStorage`**: el access/refresh token viven

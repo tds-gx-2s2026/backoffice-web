@@ -10,6 +10,9 @@ lerna-debug.log*
 node_modules
 dist
 coverage
+# Evidencia de Playwright (E2E, #205)
+playwright-report
+test-results
 dist-ssr
 *.local
 .env
