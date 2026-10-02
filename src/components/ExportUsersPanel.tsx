@@ -44,14 +44,14 @@ export function ExportUsersPanel({ accessToken }: { accessToken: string }) {
   }
 
   return (
-    <section aria-labelledby="export-users-title">
+    <section className="card" aria-labelledby="export-users-title">
       <h2 id="export-users-title">Exportar usuarios</h2>
-      <p>
+      <p className="muted">
         Descargá un CSV con ID, handle, email, estado y fecha de registro. Las cuentas eliminadas no
         se incluyen.
       </p>
-      <form onSubmit={handleSubmit}>
-        <label>
+      <form className="form-row" onSubmit={handleSubmit}>
+        <label className="field field-grow">
           Email o handle
           <input
             type="search"
@@ -61,7 +61,7 @@ export function ExportUsersPanel({ accessToken }: { accessToken: string }) {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-        <label>
+        <label className="field">
           Estado
           <select value={status} onChange={(event) => setStatus(event.target.value as ExportableStatus | '')}>
             <option value="">Activos y suspendidos</option>
@@ -69,11 +69,11 @@ export function ExportUsersPanel({ accessToken }: { accessToken: string }) {
             <option value="SUSPENDED">Suspendidos</option>
           </select>
         </label>
-        <button type="submit" disabled={loading}>
+        <button type="submit" className="button button-primary" disabled={loading}>
           {loading ? 'Generando…' : 'Descargar CSV'}
         </button>
       </form>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
     </section>
   );
 }
