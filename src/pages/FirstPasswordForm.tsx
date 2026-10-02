@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AdminLoginError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
+import { AuthLayout } from '../components/AuthLayout';
 
 /**
  * Cambio obligatorio de la contraseña temporal (#50, CA.1). Reusa el
@@ -43,14 +44,14 @@ export function FirstPasswordForm({
   }
 
   return (
-    <main>
+    <AuthLayout>
       <h1>Cambiá tu contraseña temporal</h1>
-      <p>
+      <p className="muted">
         Es tu primer ingreso: elegí una contraseña nueva para entrar al Backoffice. Tiene que tener
         al menos 8 caracteres, una mayúscula y un número.
       </p>
-      <form onSubmit={(event) => void handleSubmit(event)}>
-        <label>
+      <form className="form-stack" onSubmit={(event) => void handleSubmit(event)}>
+        <label className="field">
           Nueva contraseña
           <input
             type="password"
@@ -61,7 +62,7 @@ export function FirstPasswordForm({
             required
           />
         </label>
-        <label>
+        <label className="field">
           Repetí la nueva contraseña
           <input
             type="password"
@@ -72,14 +73,16 @@ export function FirstPasswordForm({
             required
           />
         </label>
-        <button type="submit" disabled={loading}>
-          {loading ? 'Guardando…' : 'Guardar y entrar'}
-        </button>
-        <button type="button" onClick={onCancel} disabled={loading}>
-          Volver
-        </button>
+        <div className="form-actions">
+          <button type="submit" className="button button-primary" disabled={loading}>
+            {loading ? 'Guardando…' : 'Guardar y entrar'}
+          </button>
+          <button type="button" className="button button-ghost" onClick={onCancel} disabled={loading}>
+            Volver
+          </button>
+        </div>
       </form>
-      {error && <p role="alert">{error}</p>}
-    </main>
+      {error && <p role="alert" className="notice notice-error">{error}</p>}
+    </AuthLayout>
   );
 }

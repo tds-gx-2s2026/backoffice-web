@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
+import { AuthLayout } from '../components/AuthLayout';
 
 export function NotFoundPage() {
   return (
-    <main>
+    <AuthLayout>
       <h1>Página no encontrada</h1>
-      <p>La dirección no existe en el Backoffice.</p>
-      <Link to="/">Volver al inicio</Link>
-    </main>
+      <p className="muted">La dirección no existe en el Backoffice.</p>
+      <Link to="/" className="button button-primary">
+        Volver al inicio
+      </Link>
+    </AuthLayout>
   );
 }
