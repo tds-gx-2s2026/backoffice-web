@@ -61,14 +61,22 @@ desplegado (por defecto `https://tds-group-2.tds-linar.udesa.edu.ar`) y recorre:
    real contra Identity), descarga el CSV de usuarios y verifica sus columnas,
    cierra sesión y comprueba que el token anterior ya no sirve (401).
 
-Sólo lee datos: no crea ni modifica cuentas, así que se puede repetir sin
-limpieza. Las credenciales llegan por variables de entorno y **nunca se
+`e2e/admin-block.e2e.ts` cubre el bloqueo por admin (udesa-x#54): una cuenta
+víctima abre sesión, un admin la bloquea desde `/usuarios` con motivo, y se
+verifica que su access token pasa a 401, que el refresh y un login nuevo
+responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`
+dedicada (`E2E_VICTIM_*`, con el email verificado) y la deja activa antes y
+después de correr.
+
+El golden path sólo lee datos: no crea ni modifica cuentas, así que se puede
+repetir sin limpieza. Las credenciales llegan por variables de entorno y **nunca se
 commitean**; un escenario sin sus variables se saltea en vez de fallar.
 
 ```bash
 npx playwright install chromium   # una sola vez
 E2E_ADMIN_IDENTIFIER=... E2E_ADMIN_PASSWORD=... \
 E2E_USER_IDENTIFIER=... E2E_USER_PASSWORD=... \
+E2E_VICTIM_IDENTIFIER=... E2E_VICTIM_PASSWORD=... \
 npm run e2e
 # Otro entorno: E2E_BASE_URL=http://localhost:8082 npm run e2e
 ```
