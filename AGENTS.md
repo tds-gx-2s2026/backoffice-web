@@ -3,7 +3,8 @@
 ## Purpose and ownership
 
 Web app for UdeSA-X administrators: admin login, administrator management, user
-lookup, suspension and reactivation, and user export. It owns no data. Every
+search and detail (with follower and post counts), suspension and reactivation,
+and user export. It owns no data. Every
 action goes through the API Gateway under `/api/identity/...`.
 
 ## Context and decisions

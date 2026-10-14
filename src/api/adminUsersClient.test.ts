@@ -3,10 +3,13 @@ import {
   AdminApiError,
   ExportUsersError,
   exportUsersCsv,
-  lookupUser,
+  getUserDetail,
   reactivateUser,
+  searchUsers,
   suspendUser,
   type AdminUser,
+  type AdminUserDetail,
+  type AdminUserPage,
   type AuthFetch,
 } from './adminUsersClient';
 
@@ -101,23 +104,72 @@ function authFetchResolving(response: Response) {
   return vi.fn<AuthFetch>().mockResolvedValue(response);
 }
 
-describe('lookupUser', () => {
-  it('busca por la query exacta bajo /admin/users/lookup del Gateway', async () => {
-    const authFetch = authFetchResolving(jsonResponse(200, activeUser));
+describe('searchUsers', () => {
+  const page: AdminUserPage = {
+    items: [
+      {
+        id: USER_ID,
+        username: '@ana',
+        email: 'ana@udesa.edu.ar',
+        displayName: 'Ana',
+        role: 'USER',
+        status: 'ACTIVE',
+        createdAt: '2026-08-13T15:04:05Z',
+      },
+    ],
+    page: 1,
+    size: 20,
+    totalElements: 21,
+    totalPages: 2,
+  };
 
-    const user = await lookupUser(authFetch, '@ana');
+  it('busca con el texto recortado y la página bajo /admin/users del Gateway', async () => {
+    const authFetch = authFetchResolving(jsonResponse(200, page));
 
-    expect(user).toEqual(activeUser);
+    const result = await searchUsers(authFetch, { query: '  a&b @c ', page: 1 });
+
+    expect(result).toEqual(page);
     expect(authFetch).toHaveBeenCalledWith(
-      'http://gateway.test/api/identity/admin/users/lookup?q=%40ana',
+      'http://gateway.test/api/identity/admin/users?q=a%26b+%40c&page=1',
       {},
     );
+  });
+
+  it('sin texto pide solo la página', async () => {
+    const authFetch = authFetchResolving(jsonResponse(200, page));
+
+    await searchUsers(authFetch, { query: '   ', page: 0 });
+
+    expect(authFetch).toHaveBeenCalledWith('http://gateway.test/api/identity/admin/users?page=0', {});
+  });
+
+  it('400 lanza AdminApiError con el mensaje del backend', async () => {
+    const authFetch = authFetchResolving(jsonResponse(400, { error: 'Búsqueda de usuarios inválida' }));
+
+    await expect(searchUsers(authFetch, { query: '', page: -1 })).rejects.toMatchObject(
+      new AdminApiError(400, 'Búsqueda de usuarios inválida'),
+    );
+  });
+});
+
+describe('getUserDetail', () => {
+  it('pide el detalle con contadores por id', async () => {
+    const detail: AdminUserDetail = {
+      ...activeUser,
+      createdAt: '2026-08-13T15:04:05Z',
+      followersCount: 7,
+      postsCount: null,
+    };
+    const authFetch = authFetchResolving(jsonResponse(200, detail));
+
+    await expect(getUserDetail(authFetch, USER_ID)).resolves.toEqual(detail);
+    expect(authFetch).toHaveBeenCalledWith(`http://gateway.test/api/identity/admin/users/${USER_ID}`, {});
   });
 
   it('404 lanza AdminApiError con el status y el mensaje del backend', async () => {
     const authFetch = authFetchResolving(jsonResponse(404, { error: 'Usuario no encontrado' }));
 
-    await expect(lookupUser(authFetch, 'nadie@udesa.edu.ar')).rejects.toMatchObject(
+    await expect(getUserDetail(authFetch, USER_ID)).rejects.toMatchObject(
       new AdminApiError(404, 'Usuario no encontrado'),
     );
   });
@@ -125,7 +177,7 @@ describe('lookupUser', () => {
   it('sin cuerpo JSON en el error usa un mensaje genérico', async () => {
     const authFetch = authFetchResolving(new Response('oops', { status: 502 }));
 
-    await expect(lookupUser(authFetch, '@ana')).rejects.toMatchObject({
+    await expect(getUserDetail(authFetch, USER_ID)).rejects.toMatchObject({
       status: 502,
       message: 'No se pudo completar la acción',
     });

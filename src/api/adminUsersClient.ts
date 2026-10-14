@@ -45,8 +45,11 @@ export async function exportUsersCsv(accessToken: string, filters: ExportUsersFi
   return response.blob();
 }
 
-/** Estado de cuenta en Identity. El bloqueo administrativo es `SUSPENDED` (#54). */
-export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+/**
+ * Estado de cuenta en Identity. El bloqueo administrativo es `SUSPENDED` (#54);
+ * `UNDER_REVIEW` ("En revisión") lo agrega #39 cuando una cuenta acumula denuncias.
+ */
+export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'UNDER_REVIEW' | 'DELETED';
 
 /** Espejo de `AdminUserResponse` de identity-service. */
 export interface AdminUser {
@@ -60,6 +63,43 @@ export interface AdminUser {
   suspensionReason: string | null;
   suspendedAt: string | null;
   suspendedBy: string | null;
+}
+
+/** Fila del buscador (#53/#161): espejo de `AdminUserSummary` de identity-service. */
+export interface AdminUserSummary {
+  id: string;
+  username: string;
+  email: string;
+  displayName: string | null;
+  role: AdminRole;
+  status: AccountStatus;
+  createdAt: string;
+}
+
+/** Página numerada del buscador: espejo de `AdminUserSearchPage`. */
+export interface AdminUserPage {
+  items: AdminUserSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/**
+ * Detalle de una cuenta (#53/#161): espejo de `AdminUserDetailResponse`. Un
+ * contador en `null` significa que el servicio que lo aporta no respondió.
+ */
+export interface AdminUserDetail extends AdminUser {
+  createdAt: string;
+  followersCount: number | null;
+  postsCount: number | null;
+}
+
+export interface SearchUsersParams {
+  /** Texto parcial sobre email o handle; vacío lista todas las cuentas. */
+  query: string;
+  /** Página, empezando en 0. */
+  page: number;
 }
 
 export class AdminApiError extends Error {
@@ -78,7 +118,7 @@ export class AdminApiError extends Error {
  */
 export type AuthFetch = AuthContextValue['authFetch'];
 
-async function request(authFetch: AuthFetch, path: string, init: RequestInit = {}): Promise<AdminUser> {
+async function request<T = AdminUser>(authFetch: AuthFetch, path: string, init: RequestInit = {}): Promise<T> {
   const response = await authFetch(`${identityBase()}/admin/users${path}`, init);
 
   if (!response.ok) {
@@ -86,12 +126,21 @@ async function request(authFetch: AuthFetch, path: string, init: RequestInit = {
     throw new AdminApiError(response.status, body.error ?? 'No se pudo completar la acción');
   }
 
-  return response.json() as Promise<AdminUser>;
+  return response.json() as Promise<T>;
 }
 
-/** Búsqueda exacta por ID, email o handle (no es el buscador de #53). */
-export function lookupUser(authFetch: AuthFetch, query: string): Promise<AdminUser> {
-  return request(authFetch, `/lookup?q=${encodeURIComponent(query)}`);
+/** Buscador del Backoffice (#53/#161): parcial por email o handle, páginas de 20. */
+export function searchUsers(authFetch: AuthFetch, { query, page }: SearchUsersParams): Promise<AdminUserPage> {
+  const params = new URLSearchParams();
+  const trimmed = query.trim();
+  if (trimmed) params.set('q', trimmed);
+  params.set('page', String(page));
+  return request<AdminUserPage>(authFetch, `?${params.toString()}`);
+}
+
+/** Detalle con estado, fecha de registro, seguidores y posts (#53/#161). */
+export function getUserDetail(authFetch: AuthFetch, userId: string): Promise<AdminUserDetail> {
+  return request<AdminUserDetail>(authFetch, `/${encodeURIComponent(userId)}`);
 }
 
 export function suspendUser(authFetch: AuthFetch, userId: string, reason: string): Promise<AdminUser> {

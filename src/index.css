@@ -568,6 +568,18 @@ a.nav-link.active {
   background: var(--canvas);
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.pager p {
+  margin: 0;
+}
+
 /* ---------- Pantallas sin sesión ---------- */
 
 .auth {

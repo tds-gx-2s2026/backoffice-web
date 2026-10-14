@@ -7,6 +7,17 @@ Cubre la parte FRONT de [E.5 H2] Inicio de sesión como Administrador
 ([#158](https://github.com/tds-gx-2s2026/udesa-x/issues/158)): login,
 navegación según rol y logout.
 
+## Pantalla Usuarios
+
+`/usuarios` es el buscador de cuentas de
+[E.5 H4](https://github.com/tds-gx-2s2026/udesa-x/issues/53) (#161), para
+`MODERATOR` y `SUPERADMIN`. Busca en forma parcial por email o handle (sin
+texto lista todo), muestra los resultados en páginas de 20 y, al elegir una
+cuenta, abre su detalle: estado, fecha de registro, seguidores y posts. Si
+social o post no responden, ese contador dice "No disponible". Desde el
+detalle se bloquea o reactiva la cuenta (#54). Contrato y decisiones en la
+[spec de #53](https://github.com/tds-gx-2s2026/udesa-x/blob/main/docs/specs/53-buscador-de-usuarios.md).
+
 ## Cómo levantarlo localmente
 
 ```bash
@@ -62,7 +73,9 @@ desplegado (por defecto `https://tds-group-2.tds-linar.udesa.edu.ar`) y recorre:
    cierra sesión y comprueba que el token anterior ya no sirve (401).
 
 `e2e/admin-block.e2e.ts` cubre el bloqueo por admin (udesa-x#54): una cuenta
-víctima abre sesión, un admin la bloquea desde `/usuarios` con motivo, y se
+víctima abre sesión, un admin la encuentra con el buscador de `/usuarios`,
+comprueba que el detalle muestra fecha de registro, seguidores y posts
+(udesa-x#53), la bloquea con motivo, y se
 verifica que su access token pasa a 401, que el refresh y un login nuevo
 responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`
 dedicada (`E2E_VICTIM_*`, con el email verificado) y la deja activa antes y
