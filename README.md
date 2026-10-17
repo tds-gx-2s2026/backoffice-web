@@ -107,9 +107,9 @@ screenshot y video en `test-results/` y un reporte en `playwright-report/`
   reintenta en 30 s. Las pantallas nuevas deben pedir datos con `authFetch`
   (de `useAuth`), que ante un 401 renueva una vez y reintenta una vez.
 - **Navegación por rol**: `/usuarios` (bloqueo de usuarios) está disponible
-  para cualquier sesión de administrador, y `/administradores` solo para
-  `SUPERADMIN`, tanto en la navegación como en la ruta (`ProtectedRoute`). El
-  backend vuelve a validar el rol en cada pedido.
+  para cualquier sesión de administrador, y `/administradores` y `/auditoria`
+  solo para `SUPERADMIN`, tanto en la navegación como en la ruta
+  (`ProtectedRoute`). El backend vuelve a validar el rol en cada pedido.
 
 ## Exportar usuarios (#57/#170)
 
@@ -184,6 +184,26 @@ Contrato y decisiones en la spec de identity-service
   guardarla (`POST /auth/admin/first-password`) el admin queda logueado.
 - El rol se chequea en el front solo para la navegación: el Gateway y Identity
   vuelven a validar que el actor sea `SUPERADMIN`.
+
+## Auditoría (#55/#167)
+
+Contrato y decisiones en la spec de identity-service
+(`docs/specs/55-logs-de-auditoria.md`).
+
+- **`/auditoria`** (solo `SUPERADMIN`, link "Auditoría" en la navegación): las
+  acciones administrativas registradas (bloqueo, reactivación, alta de
+  administrador, nueva contraseña temporal y exportación), de la más reciente a
+  la más antigua, en páginas de 20 con "Anterior" y "Siguiente". Cada fila
+  muestra fecha y hora local, email del admin, acción, cuenta afectada (handle
+  actual si la cuenta sigue existiendo, más su ID) y detalle.
+- **Solo lectura**: la pantalla no ofrece ninguna acción sobre los registros.
+  El Gateway publica solo el `GET` e Identity rechaza cualquier cambio en la
+  tabla.
+- Un código de acción que el Backoffice todavía no conoce se muestra tal cual,
+  así una acción nueva no rompe la pantalla.
+- El detalle (el motivo de un bloqueo) llega con las entidades HTML escapadas y
+  se decodifica para mostrarlo como texto, igual que en Bloqueo de usuarios.
+- Contrato: `GET <base>/api/identity/admin/audit-logs?page=N` (udesa-x#168).
 
 ## Deploy (#219)
 
