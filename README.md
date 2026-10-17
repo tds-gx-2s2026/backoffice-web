@@ -68,6 +68,15 @@ responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`
 dedicada (`E2E_VICTIM_*`, con el email verificado) y la deja activa antes y
 después de correr.
 
+`e2e/audit-log.e2e.ts` cubre el log de auditoría (udesa-x#55): el admin
+bloquea y reactiva por API a la cuenta víctima con un motivo único, y se
+verifica en `/auditoria` que las dos filas más recientes son esa reactivación y
+ese bloqueo, con el motivo y el email del admin. Acá `E2E_ADMIN_*` tiene que
+ser `SUPERADMIN`. Deja la cuenta víctima activa antes y después de correr, pero
+cada corrida suma dos registros al log, que es inmutable. Si otro admin actúa
+en el entorno mientras corre, sus registros pueden quedar arriba y el test
+falla: alcanza con repetirlo.
+
 El golden path sólo lee datos: no crea ni modifica cuentas, así que se puede
 repetir sin limpieza. Las credenciales llegan por variables de entorno y **nunca se
 commitean**; un escenario sin sus variables se saltea en vez de fallar.
