@@ -1,47 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import {
-  AdminApiError,
   lookupUser,
   reactivateUser,
   suspendUser,
   type AdminUser,
 } from '../api/adminUsersClient';
-import { GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
+import { STATUS_LABELS, STATUS_TONES } from '../utils/accountStatus';
+import { adminErrorMessage } from '../utils/adminErrorMessage';
+import { decodeEntities } from '../utils/decodeEntities';
+import { formatDate } from '../utils/formatDate';
 
 /** Mismo límite que `SuspendUserRequest` en identity-service. */
 const MAX_REASON_LENGTH = 500;
 
-const STATUS_LABELS: Record<AdminUser['status'], string> = {
-  ACTIVE: 'Activa',
-  UNDER_REVIEW: 'En revisión',
-  SUSPENDED: 'Bloqueada',
-  DELETED: 'Eliminada',
-};
-
-const STATUS_TONES: Record<AdminUser['status'], 'ok' | 'warn' | 'danger'> = {
-  ACTIVE: 'ok',
-  UNDER_REVIEW: 'warn',
-  SUSPENDED: 'danger',
-  DELETED: 'warn',
-};
-
 type Pending = 'suspend' | 'reactivate' | null;
-
-/**
- * Identity guarda los textos libres con las entidades HTML escapadas
- * (`HtmlUtils.htmlEscape`). React ya escapa al renderizar, así que se
- * decodifican para no mostrar `&amp;` literal; el resultado solo se usa como
- * texto, nunca como HTML.
- */
-function decodeEntities(value: string): string {
-  return new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? value;
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short', hour12: false });
-}
 
 /**
  * Bloqueo administrativo de cuentas (#54 / #165). Quién puede actuar sobre
@@ -63,30 +37,6 @@ export function UserSuspensionPage() {
     return null;
   }
 
-  function handleError(caught: unknown) {
-    if (caught instanceof AdminApiError) {
-      if (caught.status === 401) {
-        // authFetch ya intentó renovar: si sigue en 401 la sesión terminó y
-        // ProtectedRoute lleva al login con el motivo.
-        setError('Tu sesión expiró. Volvé a iniciar sesión.');
-      } else if (caught.status === 403) {
-        setError(`No tenés permiso para esta acción. ${caught.message}`);
-      } else if (caught.status === 404) {
-        setError('No se encontró ninguna cuenta con ese ID, email o handle.');
-      } else {
-        setError(caught.message);
-      }
-    } else if (caught instanceof GatewayConfigError) {
-      console.error('[backoffice] configuración de la entrada pública inválida:', caught);
-      setError(
-        'El Backoffice está mal configurado y no puede contactar al Gateway. ' +
-          'Avisale al equipo: reintentar no lo va a resolver.',
-      );
-    } else {
-      setError('No se pudo conectar con el servidor. Intentá de nuevo.');
-    }
-  }
-
   async function run(action: () => Promise<void>) {
     setLoading(true);
     setError(null);
@@ -94,7 +44,7 @@ export function UserSuspensionPage() {
     try {
       await action();
     } catch (caught) {
-      handleError(caught);
+      setError(adminErrorMessage(caught));
     } finally {
       setLoading(false);
     }

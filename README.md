@@ -106,8 +106,8 @@ screenshot y video en `test-results/` y un reporte en `playwright-report/`
   login avisa el motivo; sin red o con un 5xx la sesión se conserva y se
   reintenta en 30 s. Las pantallas nuevas deben pedir datos con `authFetch`
   (de `useAuth`), que ante un 401 renueva una vez y reintenta una vez.
-- **Navegación por rol**: `/usuarios` (bloqueo de usuarios) está disponible
-  para cualquier sesión de administrador, y `/administradores` solo para
+- **Navegación por rol**: `/usuarios` (bloqueo de usuarios) y `/denuncias`
+  están disponibles para cualquier sesión de administrador, y `/administradores` solo para
   `SUPERADMIN`, tanto en la navegación como en la ruta (`ProtectedRoute`). El
   backend vuelve a validar el rol en cada pedido.
 
@@ -145,6 +145,38 @@ En el dashboard, `MODERATOR` y `SUPERADMIN` ven el acceso a **Bloqueo de usuario
 - Contrato: `GET <base>/api/identity/admin/users/lookup?q=` y
   `POST <base>/api/identity/admin/users/{id}/suspend|reactivate`
   (identity-service#48 y udesa-x#227).
+
+## Denuncias (#56/#166)
+
+`MODERATOR` y `SUPERADMIN` ven **Denuncias** (`/denuncias`) en la navegación. La
+pantalla lista los **casos**: cada cuenta denunciada con sus denuncias pendientes,
+ordenados por cantidad de denunciantes distintos y de a 20 por página
+("Anterior / Siguiente"). Cada caso muestra el handle y el nombre, el estado de la
+cuenta ("En revisión" si llegó al umbral de #133), cuántos denunciantes tiene, el
+desglose de motivos y la fecha de la última denuncia. Spec:
+`udesa-x/docs/specs/56-gestion-de-denuncias.md`.
+
+1. **Ver denuncias** expande el caso: cada denuncia con su denunciante, motivo y
+   fecha, y **Descartar denuncia** para las infundadas (no toca la cuenta).
+2. **Resolver caso** cierra todas las denuncias pendientes, con confirmación. Si
+   la cuenta estaba en revisión, Social le pide a Identity que la reactive.
+3. **Suspender cuenta** abre la confirmación con motivo obligatorio (máx. 500),
+   precargado con los motivos del caso. Suspende en Identity y después resuelve
+   el caso; si la suspensión falla, el caso queda abierto.
+
+- **Los usuarios se hidratan desde Identity** con `lookup` (el de `/usuarios`):
+  los denunciados al cargar la página y los denunciantes recién al expandir. Si
+  una cuenta no se puede traer, el caso muestra el id y "Cuenta no disponible", y
+  se puede descartar o resolver igual.
+- **Lo que se oculta no es autorización.** Los casos contra el admin logueado se
+  muestran sin acciones, y "Suspender cuenta" solo aparece donde Identity lo
+  permitiría (`MODERATOR` sobre `USER`; `SUPERADMIN` sobre `USER` y `MODERATOR`,
+  `src/utils/canSuspend.ts`). Social e Identity vuelven a validar y su `403` se
+  muestra en pantalla.
+- **Necesita las rutas de social en el Gateway**: `GET <base>/api/social/admin/reports/cases?page=`,
+  `POST <base>/api/social/admin/reports/{id}/dismiss` y
+  `POST <base>/api/social/admin/reports/cases/{userId}/resolve`. Sin ellas la
+  pantalla muestra el error del Gateway.
 
 ## Gateway (#202)
 
