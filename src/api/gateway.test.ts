@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { adminLogin, logout } from './authClient';
-import { GatewayConfigError, resolveIdentityBase } from './gatewayBase';
+import { GatewayConfigError, resolveIdentityBase, resolveSocialBase } from './gatewayBase';
 
 // La resolución de la base es una función pura, así que la matriz de configs
 // se prueba sin mocks ni env stubs; abajo quedan solo los dos casos que sí
@@ -59,6 +59,28 @@ describe('resolveIdentityBase', () => {
   it('sin ninguna variable configurada falla, en vez de elegir un default', () => {
     expect(() => resolveIdentityBase({})).toThrow(GatewayConfigError);
     expect(() => resolveIdentityBase({})).toThrow(/VITE_GATEWAY_URL/);
+  });
+});
+
+describe('resolveSocialBase', () => {
+  it('con Gateway agrega /social y valida igual que Identity', () => {
+    expect(resolveSocialBase({ VITE_GATEWAY_URL: 'https://x/api' })).toBe('https://x/api/social');
+  });
+
+  it('rechaza un Gateway inválido sin caer al modo directo', () => {
+    expect(() =>
+      resolveSocialBase({ VITE_GATEWAY_URL: 'https://x', VITE_SOCIAL_BASE_URL: 'http://social' }),
+    ).toThrow(GatewayConfigError);
+  });
+
+  it('sin Gateway usa la variable directa recortada y sin barra final', () => {
+    expect(resolveSocialBase({ VITE_SOCIAL_BASE_URL: ' http://localhost:8000/ ' })).toBe(
+      'http://localhost:8000',
+    );
+  });
+
+  it('sin Gateway ni variable directa falla, en vez de elegir un default', () => {
+    expect(() => resolveSocialBase({})).toThrow(GatewayConfigError);
   });
 });
 

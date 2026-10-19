@@ -81,6 +81,23 @@ responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`
 dedicada (`E2E_VICTIM_*`, con el email verificado) y la deja activa antes y
 después de correr.
 
+`e2e/user-reports.e2e.ts` cubre la gestión de denuncias (udesa-x#56): un usuario
+denuncia a otro por API, un admin resuelve el caso desde `/denuncias` y se
+verifica que ya no figura entre los pendientes. Usa dos cuentas `USER`
+dedicadas, con el email verificado: `E2E_REPORTER_IDENTIFIER/PASSWORD` (denuncia)
+y `E2E_REPORTED_IDENTIFIER/PASSWORD` (es denunciada). Una misma pareja sólo puede
+denunciar una vez cada 24 h: si ya lo hizo, el test se saltea y hay que volver a
+correrlo al día siguiente. También se saltea si falta alguna variable.
+
+`e2e/audit-log.e2e.ts` cubre el log de auditoría (udesa-x#55): el admin
+bloquea y reactiva por API a la cuenta víctima con un motivo único, y se
+verifica en `/auditoria` que las dos filas más recientes son esa reactivación y
+ese bloqueo, con el motivo y el email del admin. Acá `E2E_ADMIN_*` tiene que
+ser `SUPERADMIN`. Deja la cuenta víctima activa antes y después de correr, pero
+cada corrida suma dos registros al log, que es inmutable. Si otro admin actúa
+en el entorno mientras corre, sus registros pueden quedar arriba y el test
+falla: alcanza con repetirlo.
+
 El golden path sólo lee datos: no crea ni modifica cuentas, así que se puede
 repetir sin limpieza. Las credenciales llegan por variables de entorno y **nunca se
 commitean**; un escenario sin sus variables se saltea en vez de fallar.
@@ -90,6 +107,8 @@ npx playwright install chromium   # una sola vez
 E2E_ADMIN_IDENTIFIER=... E2E_ADMIN_PASSWORD=... \
 E2E_USER_IDENTIFIER=... E2E_USER_PASSWORD=... \
 E2E_VICTIM_IDENTIFIER=... E2E_VICTIM_PASSWORD=... \
+E2E_REPORTER_IDENTIFIER=... E2E_REPORTER_PASSWORD=... \
+E2E_REPORTED_IDENTIFIER=... E2E_REPORTED_PASSWORD=... \
 npm run e2e
 # Otro entorno: E2E_BASE_URL=http://localhost:8082 npm run e2e
 ```
@@ -119,10 +138,10 @@ screenshot y video en `test-results/` y un reporte en `playwright-report/`
   login avisa el motivo; sin red o con un 5xx la sesión se conserva y se
   reintenta en 30 s. Las pantallas nuevas deben pedir datos con `authFetch`
   (de `useAuth`), que ante un 401 renueva una vez y reintenta una vez.
-- **Navegación por rol**: `/usuarios` (bloqueo de usuarios) está disponible
-  para cualquier sesión de administrador, y `/administradores` solo para
-  `SUPERADMIN`, tanto en la navegación como en la ruta (`ProtectedRoute`). El
-  backend vuelve a validar el rol en cada pedido.
+- **Navegación por rol**: `/usuarios` (bloqueo de usuarios) y `/denuncias`
+  están disponibles para cualquier sesión de administrador, y `/administradores`
+  y `/auditoria` solo para `SUPERADMIN`, tanto en la navegación como en la ruta
+  (`ProtectedRoute`). El backend vuelve a validar el rol en cada pedido.
 
 ## Exportar usuarios (#57/#170)
 
@@ -158,6 +177,38 @@ En el dashboard, `MODERATOR` y `SUPERADMIN` ven el acceso a **Bloqueo de usuario
 - Contrato: `GET <base>/api/identity/admin/users/lookup?q=` y
   `POST <base>/api/identity/admin/users/{id}/suspend|reactivate`
   (identity-service#48 y udesa-x#227).
+
+## Denuncias (#56/#166)
+
+`MODERATOR` y `SUPERADMIN` ven **Denuncias** (`/denuncias`) en la navegación. La
+pantalla lista los **casos**: cada cuenta denunciada con sus denuncias pendientes,
+ordenados por cantidad de denunciantes distintos y de a 20 por página
+("Anterior / Siguiente"). Cada caso muestra el handle y el nombre, el estado de la
+cuenta ("En revisión" si llegó al umbral de #133), cuántos denunciantes tiene, el
+desglose de motivos y la fecha de la última denuncia. Spec:
+`udesa-x/docs/specs/56-gestion-de-denuncias.md`.
+
+1. **Ver denuncias** expande el caso: cada denuncia con su denunciante, motivo y
+   fecha, y **Descartar denuncia** para las infundadas (no toca la cuenta).
+2. **Resolver caso** cierra todas las denuncias pendientes, con confirmación. Si
+   la cuenta estaba en revisión, Social le pide a Identity que la reactive.
+3. **Suspender cuenta** abre la confirmación con motivo obligatorio (máx. 500),
+   precargado con los motivos del caso. Suspende en Identity y después resuelve
+   el caso; si la suspensión falla, el caso queda abierto.
+
+- **Los usuarios se hidratan desde Identity** con `lookup` (el de `/usuarios`):
+  los denunciados al cargar la página y los denunciantes recién al expandir. Si
+  una cuenta no se puede traer, el caso muestra el id y "Cuenta no disponible", y
+  se puede descartar o resolver igual.
+- **Lo que se oculta no es autorización.** Los casos contra el admin logueado se
+  muestran sin acciones, y "Suspender cuenta" solo aparece donde Identity lo
+  permitiría (`MODERATOR` sobre `USER`; `SUPERADMIN` sobre `USER` y `MODERATOR`,
+  `src/utils/canSuspend.ts`). Social e Identity vuelven a validar y su `403` se
+  muestra en pantalla.
+- **Necesita las rutas de social en el Gateway**: `GET <base>/api/social/admin/reports/cases?page=`,
+  `POST <base>/api/social/admin/reports/{id}/dismiss` y
+  `POST <base>/api/social/admin/reports/cases/{userId}/resolve`. Sin ellas la
+  pantalla muestra el error del Gateway.
 
 ## Gateway (#202)
 
@@ -197,6 +248,31 @@ Contrato y decisiones en la spec de identity-service
   guardarla (`POST /auth/admin/first-password`) el admin queda logueado.
 - El rol se chequea en el front solo para la navegación: el Gateway y Identity
   vuelven a validar que el actor sea `SUPERADMIN`.
+
+## Auditoría (#55/#167)
+
+Contrato y decisiones en la spec de identity-service
+(`docs/specs/55-logs-de-auditoria.md`).
+
+- **`/auditoria`** (solo `SUPERADMIN`, link "Auditoría" en la navegación): las
+  acciones administrativas registradas (bloqueo, reactivación, alta de
+  administrador, nueva contraseña temporal y exportación), de la más reciente a
+  la más antigua, en páginas de 20 con "Anterior" y "Siguiente". Cada fila
+  muestra fecha y hora local, email del admin, acción, cuenta afectada (handle
+  actual si la cuenta sigue existiendo, más su ID) y detalle.
+- **Solo lectura**: la pantalla no ofrece ninguna acción sobre los registros.
+  El Gateway publica solo el `GET` e Identity rechaza cualquier cambio en la
+  tabla.
+- Un código de acción que el Backoffice todavía no conoce se muestra tal cual,
+  así una acción nueva no rompe la pantalla.
+- El motivo de un bloqueo llega con las entidades HTML escapadas y se decodifica
+  para mostrarlo como texto, igual que en Bloqueo de usuarios. El detalle de las
+  demás acciones se muestra tal cual llega.
+- Si falla la carga de una página, se muestra el error sin los datos de la
+  página anterior y "Reintentar" vuelve a pedir la página que falló. No se
+  ofrece con `401`, `403` ni con el Gateway mal configurado, donde reintentar no
+  lo resuelve.
+- Contrato: `GET <base>/api/identity/admin/audit-logs?page=N` (udesa-x#168).
 
 ## Deploy (#219)
 

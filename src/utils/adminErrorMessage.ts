@@ -1,11 +1,13 @@
-import { AdminApiError } from './adminUsersClient';
-import { GatewayConfigError } from './authClient';
+import { AdminApiError } from '../api/adminUsersClient';
+import { GatewayConfigError } from '../api/authClient';
+
+const DEFAULT_NOT_FOUND = 'No se encontró ninguna cuenta con ese ID, email o handle.';
 
 /**
- * Texto para mostrar ante un error de las rutas `/admin/users`. El 404 depende
- * de qué se pidió, así que lo da cada llamador.
+ * Texto para mostrar ante un error de las pantallas de administración. El 404
+ * depende de qué se buscaba, así que cada pantalla puede dar el suyo.
  */
-export function adminErrorMessage(caught: unknown, notFound: string): string {
+export function adminErrorMessage(caught: unknown, notFoundMessage = DEFAULT_NOT_FOUND): string {
   if (caught instanceof AdminApiError) {
     if (caught.status === 401) {
       // authFetch ya intentó renovar: si sigue en 401 la sesión terminó y
@@ -16,7 +18,7 @@ export function adminErrorMessage(caught: unknown, notFound: string): string {
       return `No tenés permiso para esta acción. ${caught.message}`;
     }
     if (caught.status === 404) {
-      return notFound;
+      return notFoundMessage;
     }
     return caught.message;
   }

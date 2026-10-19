@@ -1,9 +1,11 @@
 import { BrowserRouter, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { AdminsPage } from './pages/AdminsPage';
+import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { UsersPage } from './pages/UsersPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
@@ -28,10 +30,26 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/denuncias"
+        element={
+          <ProtectedRoute>
+            <ReportsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/administradores"
         element={
           <ProtectedRoute roles={['SUPERADMIN']}>
             <AdminsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/auditoria"
+        element={
+          <ProtectedRoute roles={['SUPERADMIN']}>
+            <AuditPage />
           </ProtectedRoute>
         }
       />

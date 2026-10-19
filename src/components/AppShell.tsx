@@ -34,10 +34,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Usuarios
               </NavLink>
             </li>
+            <li>
+              <NavLink to="/denuncias" className="nav-link">
+                Denuncias
+              </NavLink>
+            </li>
             {isSuperAdmin && (
               <li>
                 <NavLink to="/administradores" className="nav-link">
                   Gestión de administradores
+                </NavLink>
+              </li>
+            )}
+            {isSuperAdmin && (
+              <li>
+                <NavLink to="/auditoria" className="nav-link">
+                  Auditoría
                 </NavLink>
               </li>
             )}

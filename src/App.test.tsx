@@ -1,7 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as auditLogsClient from './api/auditLogsClient';
 import * as authClient from './api/authClient';
+import * as reportsClient from './api/reportsClient';
 import { App } from './App';
 
 function fakeJwt(payload: Record<string, unknown>): string {
@@ -13,12 +15,25 @@ function fakeJwt(payload: Record<string, unknown>): string {
 describe('App', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    window.history.replaceState(null, '', '/');
   });
 
   it('sin sesión, entrar a "/" redirige al login', () => {
     render(<App initialPath="/" />);
 
     expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+  });
+
+  it('sin sesión, entrar a "/auditoria" redirige al login sin pedir el log', () => {
+    const listAuditLogs = vi
+      .spyOn(auditLogsClient, 'listAuditLogs')
+      .mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+
+    render(<App initialPath="/auditoria" />);
+
+    expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Auditoría' })).not.toBeInTheDocument();
+    expect(listAuditLogs).not.toHaveBeenCalled();
   });
 
   it('flujo completo: login -> dashboard -> logout -> vuelve a login', async () => {
@@ -45,6 +60,62 @@ describe('App', () => {
     await waitFor(() =>
       expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument(),
     );
+  });
+
+  it('un SUPERADMIN ve el link "Auditoría" y entra a la pantalla', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'SUPERADMIN', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    const listAuditLogs = vi
+      .spyOn(auditLogsClient, 'listAuditLogs')
+      .mockResolvedValue({ items: [], page: 0, size: 20, totalElements: 0, totalPages: 0 });
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'super@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await user.click(await screen.findByRole('link', { name: 'Auditoría' }));
+
+    expect(screen.getByRole('heading', { name: 'Auditoría' })).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay acciones registradas.')).toBeInTheDocument();
+    expect(listAuditLogs).toHaveBeenCalledWith(expect.any(Function), 0);
+  });
+
+  it('un MODERATOR no ve el link "Auditoría" y la ruta lo devuelve al inicio', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    const listAuditLogs = vi.spyOn(auditLogsClient, 'listAuditLogs');
+    const user = userEvent.setup();
+    // BrowserRouter: la sesión vive en memoria, así que para entrar logueado a
+    // /auditoria se navega con la URL del navegador en vez de recargar.
+    window.history.replaceState(null, '', '/login');
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'mod@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await screen.findByText('Rol: MODERATOR');
+    expect(screen.queryByRole('link', { name: 'Auditoría' })).not.toBeInTheDocument();
+
+    act(() => {
+      window.history.pushState(null, '', '/auditoria');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Auditoría' })).not.toBeInTheDocument();
+    expect(listAuditLogs).not.toHaveBeenCalled();
   });
 
   it('una ruta inexistente muestra "no encontrada" en vez de una página en blanco', () => {
@@ -77,5 +148,31 @@ describe('App', () => {
     await user.click(await screen.findByRole('link', { name: /^usuarios$/i }));
 
     expect(screen.getByRole('heading', { name: /^usuarios$/i })).toBeInTheDocument();
+  });
+  it('desde la navegación se llega a la pantalla de denuncias', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    vi.spyOn(reportsClient, 'listReportCases').mockResolvedValue({ items: [], page: 0, hasNext: false });
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'mod@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await user.click(await screen.findByRole('link', { name: /denuncias/i }));
+
+    expect(screen.getByRole('heading', { name: /denuncias/i })).toBeInTheDocument();
+    expect(await screen.findByText('No hay denuncias pendientes.')).toBeInTheDocument();
+  });
+
+  it('sin sesión, entrar a "/denuncias" redirige al login', () => {
+    render(<App initialPath="/denuncias" />);
+
+    expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
   });
 });

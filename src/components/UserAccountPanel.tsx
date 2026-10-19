@@ -1,17 +1,23 @@
-import { useState } from 'react';
-import { adminErrorMessage } from '../api/adminErrorMessage';
-import { reactivateUser, suspendUser, type AdminUserDetail } from '../api/adminUsersClient';
-import { useAuth } from '../auth/useAuth';
-import { decodeEntities, formatDate, formatDateTime, statusClassName, statusLabel } from './accountStatus';
+import { useState } from "react";
+import { adminErrorMessage } from "../utils/adminErrorMessage";
+import {
+  reactivateUser,
+  suspendUser,
+  type AdminUserDetail,
+} from "../api/adminUsersClient";
+import { useAuth } from "../auth/useAuth";
+import { STATUS_LABELS, STATUS_TONES } from "../utils/accountStatus";
+import { decodeEntities } from "../utils/decodeEntities";
+import { formatDate, formatShortDate } from "../utils/formatDate";
 
 /** Mismo límite que `SuspendUserRequest` en identity-service. */
 const MAX_REASON_LENGTH = 500;
 
-type Pending = 'suspend' | 'reactivate' | null;
+type Pending = "suspend" | "reactivate" | null;
 
 function formatCount(value: number | null): string {
   // null = el servicio que aporta el contador no respondió (udesa-x#53, D2).
-  return value === null ? 'No disponible' : value.toLocaleString('es-AR');
+  return value === null ? "No disponible" : value.toLocaleString("es-AR");
 }
 
 /**
@@ -27,7 +33,7 @@ export function UserAccountPanel({
   onChange: (account: AdminUserDetail) => void;
 }) {
   const { authFetch } = useAuth();
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState("");
   const [pending, setPending] = useState<Pending>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -38,11 +44,11 @@ export function UserAccountPanel({
     setError(null);
     setNotice(null);
     try {
-      if (pending === 'suspend') {
+      if (pending === "suspend") {
         const updated = await suspendUser(authFetch, account.id, reason.trim());
         // suspend devuelve la cuenta sin fecha de registro ni contadores: se conservan.
         onChange({ ...account, ...updated });
-        setReason('');
+        setReason("");
         setNotice(`La cuenta de ${updated.username} quedó bloqueada.`);
       } else {
         const updated = await reactivateUser(authFetch, account.id);
@@ -51,7 +57,7 @@ export function UserAccountPanel({
       }
       setPending(null);
     } catch (caught) {
-      setError(adminErrorMessage(caught, 'La cuenta ya no existe.'));
+      setError(adminErrorMessage(caught, "La cuenta ya no existe."));
     } finally {
       setLoading(false);
     }
@@ -62,15 +68,19 @@ export function UserAccountPanel({
       <h2 className="mono">{account.username}</h2>
       <dl className="detail-list">
         <dt>Nombre</dt>
-        <dd>{account.displayName ? decodeEntities(account.displayName) : '—'}</dd>
+        <dd>
+          {account.displayName ? decodeEntities(account.displayName) : "—"}
+        </dd>
         <dt>Email</dt>
         <dd className="mono">{account.email}</dd>
         <dt>Rol</dt>
         <dd>{account.role}</dd>
         <dt>Estado</dt>
-        <dd className={statusClassName(account.status)}>{statusLabel(account.status)}</dd>
+        <dd className={`status status-${STATUS_TONES[account.status]}`}>
+          {STATUS_LABELS[account.status]}
+        </dd>
         <dt>Fecha de registro</dt>
-        <dd>{formatDate(account.createdAt)}</dd>
+        <dd>{formatShortDate(account.createdAt)}</dd>
         <dt>Seguidores</dt>
         <dd>{formatCount(account.followersCount)}</dd>
         <dt>Posts</dt>
@@ -84,15 +94,23 @@ export function UserAccountPanel({
         {account.suspendedAt && (
           <>
             <dt>Fecha del último bloqueo</dt>
-            <dd>{formatDateTime(account.suspendedAt)}</dd>
+            <dd>{formatDate(account.suspendedAt)}</dd>
           </>
         )}
       </dl>
 
-      {error && <p role="alert" className="notice notice-error">{error}</p>}
-      {notice && <p role="status" className="notice">{notice}</p>}
+      {error && (
+        <p role="alert" className="notice notice-error">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
 
-      {pending === null && account.status === 'ACTIVE' && (
+      {pending === null && account.status === "ACTIVE" && (
         <div className="form-stack">
           <label className="field">
             Motivo del bloqueo
@@ -113,8 +131,8 @@ export function UserAccountPanel({
             <button
               type="button"
               className="button button-danger"
-              onClick={() => setPending('suspend')}
-              disabled={loading || reason.trim() === ''}
+              onClick={() => setPending("suspend")}
+              disabled={loading || reason.trim() === ""}
             >
               Bloquear usuario
             </button>
@@ -122,12 +140,12 @@ export function UserAccountPanel({
         </div>
       )}
 
-      {pending === null && account.status === 'SUSPENDED' && (
+      {pending === null && account.status === "SUSPENDED" && (
         <div className="form-actions">
           <button
             type="button"
             className="button button-primary"
-            onClick={() => setPending('reactivate')}
+            onClick={() => setPending("reactivate")}
             disabled={loading}
           >
             Reactivar cuenta
@@ -139,23 +157,38 @@ export function UserAccountPanel({
         <div
           role="group"
           aria-label="Confirmación"
-          className={pending === 'suspend' ? 'confirm-box confirm-box-danger' : 'confirm-box'}
+          className={
+            pending === "suspend"
+              ? "confirm-box confirm-box-danger"
+              : "confirm-box"
+          }
         >
           <p>
-            {pending === 'suspend'
+            {pending === "suspend"
               ? `¿Bloquear a ${account.username}? Va a perder el acceso de inmediato y se cierran todas sus sesiones.`
               : `¿Reactivar a ${account.username}? Va a tener que volver a iniciar sesión.`}
           </p>
           <div className="form-actions">
             <button
               type="button"
-              className={pending === 'suspend' ? 'button button-danger' : 'button button-primary'}
+              className={
+                pending === "suspend"
+                  ? "button button-danger"
+                  : "button button-primary"
+              }
               onClick={() => void confirm()}
               disabled={loading}
             >
-              {pending === 'suspend' ? 'Confirmar bloqueo' : 'Confirmar reactivación'}
+              {pending === "suspend"
+                ? "Confirmar bloqueo"
+                : "Confirmar reactivación"}
             </button>
-            <button type="button" className="button button-ghost" onClick={() => setPending(null)} disabled={loading}>
+            <button
+              type="button"
+              className="button button-ghost"
+              onClick={() => setPending(null)}
+              disabled={loading}
+            >
               Cancelar
             </button>
           </div>

@@ -1,16 +1,17 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { adminErrorMessage } from '../api/adminErrorMessage';
+import { useEffect, useState, type FormEvent } from "react";
+import { adminErrorMessage } from "../utils/adminErrorMessage";
 import {
   getUserDetail,
   searchUsers,
   type AdminUserDetail,
   type AdminUserPage,
   type SearchUsersParams,
-} from '../api/adminUsersClient';
-import { useAuth } from '../auth/useAuth';
-import { AppShell } from '../components/AppShell';
-import { UserAccountPanel } from '../components/UserAccountPanel';
-import { formatDate, statusClassName, statusLabel } from '../components/accountStatus';
+} from "../api/adminUsersClient";
+import { useAuth } from "../auth/useAuth";
+import { AppShell } from "../components/AppShell";
+import { UserAccountPanel } from "../components/UserAccountPanel";
+import { STATUS_LABELS, STATUS_TONES } from "../utils/accountStatus";
+import { formatShortDate } from "../utils/formatDate";
 
 /** Mismo tope que valida Identity (largo máximo de un email). */
 const MAX_QUERY_LENGTH = 320;
@@ -28,9 +29,12 @@ interface SearchState {
 
 export function UsersPage() {
   const { session, authFetch } = useAuth();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState("");
   // Lo que se pidió por última vez: la paginación usa esto, no el input.
-  const [params, setParams] = useState<SearchUsersParams>({ query: '', page: 0 });
+  const [params, setParams] = useState<SearchUsersParams>({
+    query: "",
+    page: 0,
+  });
   const [search, setSearch] = useState<SearchState | null>(null);
   const [selected, setSelected] = useState<AdminUserDetail | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -43,7 +47,11 @@ export function UsersPage() {
       },
       (caught: unknown) => {
         if (active) {
-          setSearch({ params, result: null, error: adminErrorMessage(caught, 'No se encontraron cuentas.') });
+          setSearch({
+            params,
+            result: null,
+            error: adminErrorMessage(caught, "No se encontraron cuentas."),
+          });
         }
       },
     );
@@ -77,7 +85,9 @@ export function UsersPage() {
       setSelected(await getUserDetail(authFetch, userId));
     } catch (caught) {
       setSelected(null);
-      setDetailError(adminErrorMessage(caught, 'La cuenta ya no existe. Volvé a buscar.'));
+      setDetailError(
+        adminErrorMessage(caught, "La cuenta ya no existe. Volvé a buscar."),
+      );
     }
   }
 
@@ -100,7 +110,10 @@ export function UsersPage() {
     <AppShell>
       <header className="page-header">
         <h1>Usuarios</h1>
-        <p className="page-lead">Buscá cuentas de udesa-x, revisá su actividad y bloqueá o reactivá con motivo.</p>
+        <p className="page-lead">
+          Buscá cuentas de udesa-x, revisá su actividad y bloqueá o reactivá con
+          motivo.
+        </p>
       </header>
 
       <section className="card" aria-labelledby="search-title">
@@ -116,14 +129,28 @@ export function UsersPage() {
               placeholder="Todas las cuentas"
             />
           </label>
-          <button type="submit" className="button button-primary" disabled={loading}>
+          <button
+            type="submit"
+            className="button button-primary"
+            disabled={loading}
+          >
             Buscar
           </button>
         </form>
-        {search?.error && <p role="alert" className="notice notice-error">{search.error}</p>}
-        {detailError && <p role="alert" className="notice notice-error">{detailError}</p>}
+        {search?.error && (
+          <p role="alert" className="notice notice-error">
+            {search.error}
+          </p>
+        )}
+        {detailError && (
+          <p role="alert" className="notice notice-error">
+            {detailError}
+          </p>
+        )}
 
-        {result && result.items.length === 0 && <p className="muted">Ninguna cuenta coincide con la búsqueda.</p>}
+        {result && result.items.length === 0 && (
+          <p className="muted">Ninguna cuenta coincide con la búsqueda.</p>
+        )}
 
         {result && result.items.length > 0 && (
           <>
@@ -146,9 +173,13 @@ export function UsersPage() {
                       <td className="mono">{item.username}</td>
                       <td className="mono">{item.email}</td>
                       <td>
-                        <span className={statusClassName(item.status)}>{statusLabel(item.status)}</span>
+                        <span
+                          className={`status status-${STATUS_TONES[item.status]}`}
+                        >
+                          {STATUS_LABELS[item.status]}
+                        </span>
                       </td>
-                      <td>{formatDate(item.createdAt)}</td>
+                      <td>{formatShortDate(item.createdAt)}</td>
                       <td>
                         <button
                           type="button"
@@ -174,7 +205,8 @@ export function UsersPage() {
                 Anterior
               </button>
               <p className="muted">
-                Página {page + 1} de {totalPages} · {result.totalElements} usuarios
+                Página {page + 1} de {totalPages} · {result.totalElements}{" "}
+                usuarios
               </p>
               <button
                 type="button"
@@ -189,7 +221,13 @@ export function UsersPage() {
         )}
       </section>
 
-      {selected && <UserAccountPanel key={selected.id} account={selected} onChange={handleAccountChange} />}
+      {selected && (
+        <UserAccountPanel
+          key={selected.id}
+          account={selected}
+          onChange={handleAccountChange}
+        />
+      )}
     </AppShell>
   );
 }

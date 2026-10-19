@@ -4,6 +4,7 @@ import {
   ExportUsersError,
   exportUsersCsv,
   getUserDetail,
+  lookupUser,
   reactivateUser,
   searchUsers,
   suspendUser,
@@ -103,6 +104,37 @@ const activeUser: AdminUser = {
 function authFetchResolving(response: Response) {
   return vi.fn<AuthFetch>().mockResolvedValue(response);
 }
+
+describe('lookupUser', () => {
+  it('busca por la query exacta bajo /admin/users/lookup del Gateway', async () => {
+    const authFetch = authFetchResolving(jsonResponse(200, activeUser));
+
+    const user = await lookupUser(authFetch, '@ana');
+
+    expect(user).toEqual(activeUser);
+    expect(authFetch).toHaveBeenCalledWith(
+      'http://gateway.test/api/identity/admin/users/lookup?q=%40ana',
+      {},
+    );
+  });
+
+  it('404 lanza AdminApiError con el status y el mensaje del backend', async () => {
+    const authFetch = authFetchResolving(jsonResponse(404, { error: 'Usuario no encontrado' }));
+
+    await expect(lookupUser(authFetch, 'nadie@udesa.edu.ar')).rejects.toMatchObject(
+      new AdminApiError(404, 'Usuario no encontrado'),
+    );
+  });
+
+  it('sin cuerpo JSON en el error usa un mensaje genérico', async () => {
+    const authFetch = authFetchResolving(new Response('oops', { status: 502 }));
+
+    await expect(lookupUser(authFetch, '@ana')).rejects.toMatchObject({
+      status: 502,
+      message: 'No se pudo completar la acción',
+    });
+  });
+});
 
 describe('searchUsers', () => {
   const page: AdminUserPage = {

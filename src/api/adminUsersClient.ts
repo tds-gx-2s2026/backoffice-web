@@ -47,9 +47,9 @@ export async function exportUsersCsv(accessToken: string, filters: ExportUsersFi
 
 /**
  * Estado de cuenta en Identity. El bloqueo administrativo es `SUSPENDED` (#54);
- * `UNDER_REVIEW` ("En revisión") lo agrega #39 cuando una cuenta acumula denuncias.
+ * `UNDER_REVIEW` ("En revisión") lo pone #39 cuando una cuenta acumula denuncias.
  */
-export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'UNDER_REVIEW' | 'DELETED';
+export type AccountStatus = 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED' | 'DELETED';
 
 /** Espejo de `AdminUserResponse` de identity-service. */
 export interface AdminUser {
@@ -127,6 +127,14 @@ async function request<T = AdminUser>(authFetch: AuthFetch, path: string, init: 
   }
 
   return response.json() as Promise<T>;
+}
+
+/**
+ * Búsqueda exacta por ID, email o handle. La usa la gestión de denuncias (#166)
+ * para traer las cuentas de cada caso; las pantallas usan el buscador de #53.
+ */
+export function lookupUser(authFetch: AuthFetch, query: string): Promise<AdminUser> {
+  return request(authFetch, `/lookup?q=${encodeURIComponent(query)}`);
 }
 
 /** Buscador del Backoffice (#53/#161): parcial por email o handle, páginas de 20. */
