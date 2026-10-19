@@ -552,6 +552,14 @@ a.nav-link.active {
   text-align: right;
 }
 
+/* Columna de texto libre: corta en varias líneas en vez de estirar la tabla. */
+.table th.cell-text,
+.table td.cell-text {
+  min-width: 16rem;
+  white-space: normal;
+  text-align: left;
+}
+
 .table th {
   font-size: 0.75rem;
   font-weight: 600;
