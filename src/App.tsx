@@ -5,6 +5,7 @@ import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { ReportsPage } from './pages/ReportsPage';
 import { UserSuspensionPage } from './pages/UserSuspensionPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
@@ -25,6 +26,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute>
             <UserSuspensionPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/denuncias"
+        element={
+          <ProtectedRoute>
+            <ReportsPage />
           </ProtectedRoute>
         }
       />

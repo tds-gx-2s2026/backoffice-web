@@ -409,6 +409,52 @@ a.nav-link.active {
   border-color: transparent;
 }
 
+/* Caso de denuncias (#166): denunciado, resumen y sus denuncias. */
+.case-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.case-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.report-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 12px;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.report-item .button {
+  margin-left: auto;
+}
+
+.pagination {
+  align-items: center;
+}
+
 /* ---------- Botones ---------- */
 
 .button {

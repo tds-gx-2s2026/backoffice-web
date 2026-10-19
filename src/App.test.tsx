@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as auditLogsClient from './api/auditLogsClient';
 import * as authClient from './api/authClient';
+import * as reportsClient from './api/reportsClient';
 import { App } from './App';
 
 function fakeJwt(payload: Record<string, unknown>): string {
@@ -147,5 +148,31 @@ describe('App', () => {
     await user.click(await screen.findByRole('link', { name: /bloqueo de usuarios/i }));
 
     expect(screen.getByRole('heading', { name: /bloqueo de usuarios/i })).toBeInTheDocument();
+  });
+  it('desde la navegación se llega a la pantalla de denuncias', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    vi.spyOn(reportsClient, 'listReportCases').mockResolvedValue({ items: [], page: 0, hasNext: false });
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'mod@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await user.click(await screen.findByRole('link', { name: /denuncias/i }));
+
+    expect(screen.getByRole('heading', { name: /denuncias/i })).toBeInTheDocument();
+    expect(await screen.findByText('No hay denuncias pendientes.')).toBeInTheDocument();
+  });
+
+  it('sin sesión, entrar a "/denuncias" redirige al login', () => {
+    render(<App initialPath="/denuncias" />);
+
+    expect(screen.getByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
   });
 });

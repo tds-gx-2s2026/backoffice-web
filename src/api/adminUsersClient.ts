@@ -46,7 +46,7 @@ export async function exportUsersCsv(accessToken: string, filters: ExportUsersFi
 }
 
 /** Estado de cuenta en Identity. El bloqueo administrativo es `SUSPENDED` (#54). */
-export type AccountStatus = 'ACTIVE' | 'SUSPENDED' | 'DELETED';
+export type AccountStatus = 'ACTIVE' | 'UNDER_REVIEW' | 'SUSPENDED' | 'DELETED';
 
 /** Espejo de `AdminUserResponse` de identity-service. */
 export interface AdminUser {

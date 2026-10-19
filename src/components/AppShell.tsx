@@ -34,6 +34,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                 Bloqueo de usuarios
               </NavLink>
             </li>
+            <li>
+              <NavLink to="/denuncias" className="nav-link">
+                Denuncias
+              </NavLink>
+            </li>
             {isSuperAdmin && (
               <li>
                 <NavLink to="/administradores" className="nav-link">
