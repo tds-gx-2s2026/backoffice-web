@@ -68,6 +68,14 @@ responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`
 dedicada (`E2E_VICTIM_*`, con el email verificado) y la deja activa antes y
 después de correr.
 
+`e2e/user-reports.e2e.ts` cubre la gestión de denuncias (udesa-x#56): un usuario
+denuncia a otro por API, un admin resuelve el caso desde `/denuncias` y se
+verifica que ya no figura entre los pendientes. Usa dos cuentas `USER`
+dedicadas, con el email verificado: `E2E_REPORTER_IDENTIFIER/PASSWORD` (denuncia)
+y `E2E_REPORTED_IDENTIFIER/PASSWORD` (es denunciada). Una misma pareja sólo puede
+denunciar una vez cada 24 h: si ya lo hizo, el test se saltea y hay que volver a
+correrlo al día siguiente. También se saltea si falta alguna variable.
+
 El golden path sólo lee datos: no crea ni modifica cuentas, así que se puede
 repetir sin limpieza. Las credenciales llegan por variables de entorno y **nunca se
 commitean**; un escenario sin sus variables se saltea en vez de fallar.
@@ -77,6 +85,8 @@ npx playwright install chromium   # una sola vez
 E2E_ADMIN_IDENTIFIER=... E2E_ADMIN_PASSWORD=... \
 E2E_USER_IDENTIFIER=... E2E_USER_PASSWORD=... \
 E2E_VICTIM_IDENTIFIER=... E2E_VICTIM_PASSWORD=... \
+E2E_REPORTER_IDENTIFIER=... E2E_REPORTER_PASSWORD=... \
+E2E_REPORTED_IDENTIFIER=... E2E_REPORTED_PASSWORD=... \
 npm run e2e
 # Otro entorno: E2E_BASE_URL=http://localhost:8082 npm run e2e
 ```
