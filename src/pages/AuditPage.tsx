@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AdminApiError, listAuditLogs, type AuditLogPage } from '../api/auditLogsClient';
+import { AdminApiError, listAuditLogs, type AuditLogEntry, type AuditLogPage } from '../api/auditLogsClient';
 import { GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
@@ -27,27 +27,54 @@ function decodeEntities(value: string): string {
   return new DOMParser().parseFromString(value, 'text/html').documentElement.textContent ?? value;
 }
 
-function formatDateTime(iso: string): string {
-  return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' });
+/**
+ * Solo el motivo de un bloqueo llega escapado. El resto se muestra tal cual:
+ * decodificarlo recortaría un `<` literal como si fuera un tag.
+ */
+function detailText(entry: AuditLogEntry): string {
+  if (!entry.detail) {
+    return '—';
+  }
+  return entry.action === 'BLOQUEO_USUARIO' ? decodeEntities(entry.detail) : entry.detail;
 }
 
-function errorMessage(caught: unknown): string {
+/** Una fecha que no se puede interpretar se muestra tal cual, en vez de "Invalid Date". */
+function formatDateTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  return date.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' });
+}
+
+interface LoadError {
+  message: string;
+  /**
+   * Si conviene ofrecer "Reintentar". No con 401 (la sesión terminó), 403 (falta
+   * el rol) ni con el Gateway mal configurado: repetir el pedido no lo resuelve.
+   */
+  retryable: boolean;
+}
+
+function loadError(caught: unknown): LoadError {
   if (caught instanceof AdminApiError && caught.status === 401) {
     // authFetch ya intentó renovar: si sigue en 401 la sesión terminó y
     // ProtectedRoute lleva al login con el motivo.
-    return 'Tu sesión expiró. Volvé a iniciar sesión.';
+    return { message: 'Tu sesión expiró. Volvé a iniciar sesión.', retryable: false };
   }
   if (caught instanceof AdminApiError && caught.status === 403) {
-    return 'No tenés permiso para esta acción.';
+    return { message: 'No tenés permiso para ver el registro de auditoría.', retryable: false };
   }
   if (caught instanceof GatewayConfigError) {
     console.error('[backoffice] configuración de la entrada pública inválida:', caught);
-    return (
-      'El Backoffice está mal configurado y no puede contactar al Gateway. ' +
-      'Avisale al equipo: reintentar no lo va a resolver.'
-    );
+    return {
+      message:
+        'El Backoffice está mal configurado y no puede contactar al Gateway. ' +
+        'Avisale al equipo: reintentar no lo va a resolver.',
+      retryable: false,
+    };
   }
-  return 'No se pudo cargar el registro de auditoría. Intentá de nuevo.';
+  return { message: 'No se pudo cargar el registro de auditoría. Intentá de nuevo.', retryable: true };
 }
 
 /**
@@ -62,7 +89,7 @@ export function AuditPage() {
   const [request, setRequest] = useState({ page: 0 });
   const [result, setResult] = useState<AuditLogPage | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<LoadError | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +103,9 @@ export function AuditPage() {
       },
       (caught: unknown) => {
         if (active) {
-          setError(errorMessage(caught));
+          // Sin la página anterior: al lado del error se confundiría con la pedida.
+          setResult(null);
+          setError(loadError(caught));
           setLoading(false);
         }
       },
@@ -101,7 +130,14 @@ export function AuditPage() {
 
       <section className="card" aria-labelledby="audit-title">
         <h2 id="audit-title">Registro de acciones</h2>
-        {error && <p role="alert" className="notice notice-error">{error}</p>}
+        {error && <p role="alert" className="notice notice-error">{error.message}</p>}
+        {error?.retryable && (
+          <div className="form-actions">
+            <button type="button" className="button button-ghost" onClick={() => goToPage(request.page)}>
+              Reintentar
+            </button>
+          </div>
+        )}
         {result === null && !error && <p className="muted">Cargando…</p>}
         {result && result.totalElements === 0 && <p className="muted">Todavía no hay acciones registradas.</p>}
         {result && result.totalElements > 0 && (
@@ -138,7 +174,7 @@ export function AuditPage() {
                           '—'
                         )}
                       </td>
-                      <td className="cell-text">{entry.detail ? decodeEntities(entry.detail) : '—'}</td>
+                      <td className="cell-text">{detailText(entry)}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -92,6 +92,13 @@ describe('AuditPage', () => {
     expect(authFetch).toHaveBeenCalledWith(expect.stringMatching(/\/admin\/audit-logs\?page=0$/));
   });
 
+  it('una fecha que no se puede interpretar se muestra tal cual llega', async () => {
+    renderPage(backend([page([entry({ createdAt: 'sin-fecha' })])]));
+
+    await screen.findByRole('table');
+    expect(bodyRows()[0][0]).toBe('sin-fecha');
+  });
+
   it('muestra las acciones en castellano y un código desconocido tal cual', async () => {
     renderPage(
       backend([
@@ -136,11 +143,11 @@ describe('AuditPage', () => {
     expect(withoutTarget).toBe('—');
   });
 
-  it('el detalle decodifica las entidades HTML como texto, sin inyectar HTML, y sin detalle muestra "—"', async () => {
+  it('el motivo de un bloqueo decodifica las entidades HTML como texto, sin inyectar HTML, y sin detalle muestra "—"', async () => {
     const { container } = renderPage(
       backend([
         page([
-          entry({ id: 1, detail: 'Spam &amp; acoso &lt;img src=x onerror=alert(1)&gt;' }),
+          entry({ id: 1, action: 'BLOQUEO_USUARIO', detail: 'Spam &amp; acoso &lt;img src=x onerror=alert(1)&gt;' }),
           entry({ id: 2, action: 'DESBLOQUEO_USUARIO', detail: null }),
         ]),
       ]),
@@ -149,6 +156,16 @@ describe('AuditPage', () => {
     await screen.findByRole('table');
     expect(bodyRows().map((cells) => cells[4])).toEqual(['Spam & acoso <img src=x onerror=alert(1)>', '—']);
     expect(container.querySelector('img')).toBeNull();
+  });
+
+  it('el detalle de otra acción se muestra como texto, tal cual llega', async () => {
+    const { container } = renderPage(
+      backend([page([entry({ id: 1, action: 'ALTA_ADMINISTRADOR', detail: '<b>MODERATOR</b> &amp; x' })])]),
+    );
+
+    await screen.findByRole('table');
+    expect(bodyRows()[0][4]).toBe('<b>MODERATOR</b> &amp; x');
+    expect(container.querySelector('b')).toBeNull();
   });
 
   it('pagina con "Anterior" y "Siguiente", deshabilitados en los extremos y mientras carga', async () => {
@@ -235,13 +252,15 @@ describe('AuditPage', () => {
     renderPage(vi.fn(async () => json(401, { error: 'Token inválido' })));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Tu sesión expiró. Volvé a iniciar sesión.');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   });
 
-  it('con un 403 avisa que no tiene permiso', async () => {
+  it('con un 403 avisa que no tiene permiso, sin ofrecer reintentar', async () => {
     renderPage(vi.fn(async () => json(403, { error: 'Acceso denegado' })));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No tenés permiso para esta acción.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No tenés permiso para ver el registro de auditoría.');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
   });
 
   it('con otro error del backend muestra un mensaje genérico para reintentar', async () => {
@@ -260,6 +279,28 @@ describe('AuditPage', () => {
     );
   });
 
+  it('si falla la primera carga, "Reintentar" vuelve a pedir la misma página', async () => {
+    let failures = 1;
+    const authFetch = vi.fn(async () => {
+      if (failures > 0) {
+        failures -= 1;
+        return json(500, {});
+      }
+      return json(200, page([entry({ actorEmail: 'primera@udesa.edu.ar' })]));
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/intentá de nuevo/i);
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('primera@udesa.edu.ar')).toBeInTheDocument();
+    expect(authFetch).toHaveBeenCalledTimes(2);
+    expect(authFetch).toHaveBeenLastCalledWith(expect.stringMatching(/\?page=0$/));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
   it('con la entrada pública mal configurada avisa que reintentar no lo resuelve', async () => {
     vi.stubEnv('VITE_GATEWAY_URL', '');
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -267,11 +308,12 @@ describe('AuditPage', () => {
     renderPage(authFetch);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/mal configurado.*reintentar no lo va a resolver/i);
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
     expect(consoleError).toHaveBeenCalled();
     expect(authFetch).not.toHaveBeenCalled();
   });
 
-  it('si falla el cambio de página conserva la página anterior y se puede reintentar', async () => {
+  it('si falla el cambio de página no deja la página anterior y "Reintentar" pide la que falló', async () => {
     const pages = [
       page([entry({ id: 30, actorEmail: 'primera@udesa.edu.ar' })], { page: 0, totalElements: 21, totalPages: 2 }),
       page([entry({ id: 10, actorEmail: 'segunda@udesa.edu.ar' })], { page: 1, totalElements: 21, totalPages: 2 }),
@@ -293,12 +335,15 @@ describe('AuditPage', () => {
     await user.click(within(pager).getByRole('button', { name: 'Siguiente' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/intentá de nuevo/i);
-    expect(screen.getByText('primera@udesa.edu.ar')).toBeInTheDocument();
-    expect(within(pager).getByText('Página 1 de 2')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Paginación' })).not.toBeInTheDocument();
+    expect(screen.queryByText('primera@udesa.edu.ar')).not.toBeInTheDocument();
 
-    await user.click(within(pager).getByRole('button', { name: 'Siguiente' }));
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    expect(authFetch).toHaveBeenLastCalledWith(expect.stringMatching(/\?page=1$/));
 
-    expect(await within(pager).findByText('Página 2 de 2')).toBeInTheDocument();
+    const retried = await screen.findByRole('navigation', { name: 'Paginación' });
+    expect(within(retried).getByText('Página 2 de 2')).toBeInTheDocument();
     expect(screen.getByText('segunda@udesa.edu.ar')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

@@ -210,8 +210,13 @@ Contrato y decisiones en la spec de identity-service
   tabla.
 - Un código de acción que el Backoffice todavía no conoce se muestra tal cual,
   así una acción nueva no rompe la pantalla.
-- El detalle (el motivo de un bloqueo) llega con las entidades HTML escapadas y
-  se decodifica para mostrarlo como texto, igual que en Bloqueo de usuarios.
+- El motivo de un bloqueo llega con las entidades HTML escapadas y se decodifica
+  para mostrarlo como texto, igual que en Bloqueo de usuarios. El detalle de las
+  demás acciones se muestra tal cual llega.
+- Si falla la carga de una página, se muestra el error sin los datos de la
+  página anterior y "Reintentar" vuelve a pedir la página que falló. No se
+  ofrece con `401`, `403` ni con el Gateway mal configurado, donde reintentar no
+  lo resuelve.
 - Contrato: `GET <base>/api/identity/admin/audit-logs?page=N` (udesa-x#168).
 
 ## Deploy (#219)
