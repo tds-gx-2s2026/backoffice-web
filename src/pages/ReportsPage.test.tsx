@@ -392,6 +392,92 @@ describe('ReportsPage', () => {
     expect(alert).toHaveTextContent(/no tenés permiso/i);
     expect(alert).toHaveTextContent('Rol no permitido');
     expect(screen.queryByText('No hay denuncias pendientes.')).not.toBeInTheDocument();
+    // Reintentar no cambia la falta de rol.
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('si falla la primera carga, Reintentar vuelve a pedir la misma página', async () => {
+    const list = vi
+      .spyOn(reportsClient, 'listReportCases')
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'))
+      .mockResolvedValueOnce(pageOf([betoCase]));
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible');
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await findCase('@beto')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+    expect(list).toHaveBeenNthCalledWith(2, expect.any(Function), 0);
+  });
+
+  it('si la recarga falla después de resolver, el caso resuelto no vuelve a quedar en pantalla', async () => {
+    const list = vi
+      .spyOn(reportsClient, 'listReportCases')
+      .mockResolvedValueOnce(pageOf([anaCase, betoCase]))
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'))
+      .mockResolvedValueOnce(pageOf([betoCase]));
+    vi.spyOn(reportsClient, 'resolveReportCase').mockResolvedValue();
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    const ana = await findCase('@ana');
+    await user.click(within(ana).getByRole('button', { name: 'Resolver caso' }));
+    await user.click(within(ana).getByRole('button', { name: /confirmar/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible');
+    expect(screen.getByRole('status')).toHaveTextContent(/caso de @ana quedó resuelto/i);
+    expect(screen.queryByRole('region', { name: /caso de @ana/i })).not.toBeInTheDocument();
+    expect(within(await findCase('@beto')).getByRole('button', { name: 'Resolver caso' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it('si la recarga falla después de descartar, la denuncia sale del caso y los totales se recalculan', async () => {
+    vi.spyOn(reportsClient, 'listReportCases')
+      .mockResolvedValueOnce(pageOf([anaCase]))
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'));
+    vi.spyOn(reportsClient, 'dismissReport').mockResolvedValue();
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    const ana = await findCase('@ana');
+    await user.click(within(ana).getByRole('button', { name: 'Ver denuncias' }));
+    const first = await within(ana).findByRole('listitem', { name: /denuncia de @carla/i });
+    await user.click(within(first).getByRole('button', { name: 'Descartar denuncia' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible');
+    expect(within(ana).queryByRole('listitem', { name: /denuncia de @carla/i })).not.toBeInTheDocument();
+    expect(within(ana).getAllByRole('listitem', { name: /denuncia de/i })).toHaveLength(2);
+    expect(within(ana).getByText('2 denunciantes')).toBeInTheDocument();
+    expect(within(ana).getByText(/Spam \(1\)/)).toBeInTheDocument();
+    expect(within(ana).getByText(/Acoso \(1\)/)).toBeInTheDocument();
+  });
+
+  it('descartar la última denuncia de un caso lo saca aunque la recarga falle', async () => {
+    vi.spyOn(reportsClient, 'listReportCases')
+      .mockResolvedValueOnce(pageOf([anaCase, betoCase]))
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'));
+    vi.spyOn(reportsClient, 'dismissReport').mockResolvedValue();
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    const beto = await findCase('@beto');
+    await user.click(within(beto).getByRole('button', { name: 'Ver denuncias' }));
+    const only = await within(beto).findByRole('listitem', { name: /denuncia de @carla/i });
+    await user.click(within(only).getByRole('button', { name: 'Descartar denuncia' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio no disponible');
+    expect(screen.queryByRole('region', { name: /caso de @beto/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /caso de @ana/i })).toBeInTheDocument();
   });
 
   it('un error al listar se limpia cuando la página siguiente carga bien', async () => {

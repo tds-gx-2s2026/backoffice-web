@@ -8,12 +8,72 @@ import {
   type ReportCase,
   type ReportCasePage,
 } from '../api/reportsClient';
+import { GatewayConfigError } from '../api/authClient';
+import { AdminApiError } from '../api/adminUsersClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
 import { ReportCaseCard } from '../components/ReportCaseCard';
 import { adminErrorMessage } from '../utils/adminErrorMessage';
 
 const NOT_FOUND_MESSAGE = 'La denuncia o la cuenta ya no existe. Puede que otro administrador ya la haya atendido.';
+
+interface LoadError {
+  message: string;
+  /**
+   * Si conviene ofrecer "Reintentar". No con 401 (la sesión terminó), 403 (falta
+   * el rol) ni con el Gateway mal configurado: repetir el pedido no lo resuelve.
+   */
+  retryable: boolean;
+}
+
+function loadError(caught: unknown): LoadError {
+  const retryable =
+    !(caught instanceof GatewayConfigError) &&
+    !(caught instanceof AdminApiError && (caught.status === 401 || caught.status === 403));
+  return { message: adminErrorMessage(caught, NOT_FOUND_MESSAGE), retryable };
+}
+
+/** Saca de la página el caso de una cuenta (resuelto o suspendido). */
+function withoutCase(current: ReportCasePage | null, reportedId: string): ReportCasePage | null {
+  return current && { ...current, items: current.items.filter((item) => item.reportedId !== reportedId) };
+}
+
+/**
+ * Saca una denuncia descartada de su caso y recalcula los totales con las que
+ * quedan (el caso trae todas sus pendientes). Sin pendientes, el caso sale.
+ */
+function withoutReport(current: ReportCasePage | null, reportId: string): ReportCasePage | null {
+  if (!current) {
+    return current;
+  }
+  const items = current.items.flatMap((item) => {
+    if (!item.reports.some((report) => report.id === reportId)) {
+      return [item];
+    }
+    const reports = item.reports.filter((report) => report.id !== reportId);
+    if (reports.length === 0) {
+      return [];
+    }
+    const reasons: ReportCase['reasons'] = {};
+    reports.forEach((report) => {
+      reasons[report.reason] = (reasons[report.reason] ?? 0) + 1;
+    });
+    const lastReportedAt = reports.reduce((latest, report) =>
+      Date.parse(report.createdAt) > Date.parse(latest.createdAt) ? report : latest,
+    ).createdAt;
+    return [
+      {
+        ...item,
+        reports,
+        reasons,
+        lastReportedAt,
+        reportCount: reports.length,
+        reporterCount: new Set(reports.map((report) => report.reporterId)).size,
+      },
+    ];
+  });
+  return { ...current, items };
+}
 
 /**
  * Gestión de denuncias (#166): casos de social-service ordenados por severidad,
@@ -33,6 +93,8 @@ export function ReportsPage() {
   const requested = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // El error de la última carga va aparte del de una acción: solo ese ofrece "Reintentar".
+  const [listError, setListError] = useState<LoadError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   /** Lookup de las cuentas que todavía no se pidieron; un fallo queda como `null`. */
@@ -64,7 +126,7 @@ export function ReportsPage() {
     listReportCases(authFetch, page)
       .then((loaded) => {
         if (!active) return;
-        setError(null);
+        setListError(null);
         // Si una acción vació la última página, se vuelve a la anterior.
         if (loaded.items.length === 0 && page > 0) {
           setPage(page - 1);
@@ -74,7 +136,7 @@ export function ReportsPage() {
         void hydrate(loaded.items.map((item) => item.reportedId));
       })
       .catch((caught: unknown) => {
-        if (active) setError(adminErrorMessage(caught, NOT_FOUND_MESSAGE));
+        if (active) setListError(loadError(caught));
       })
       .finally(() => {
         if (active) setLoadedKey(key);
@@ -89,14 +151,27 @@ export function ReportsPage() {
     return null;
   }
 
-  /** Corre una acción; si sale bien avisa y recarga la página actual. */
-  async function run(action: () => Promise<string>): Promise<boolean> {
+  function reload() {
+    setListError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  /**
+   * Corre una acción; si sale bien avisa, saca de la lista lo que cerró y
+   * recarga la página actual. Si la recarga falla, lo cerrado ya no está en
+   * pantalla para volver a tocarlo.
+   */
+  async function run(
+    action: () => Promise<string>,
+    closed: (current: ReportCasePage | null) => ReportCasePage | null,
+  ): Promise<boolean> {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
       setNotice(await action());
-      setReloadKey((key) => key + 1);
+      setResult(closed);
+      reload();
       return true;
     } catch (caught) {
       setError(adminErrorMessage(caught, NOT_FOUND_MESSAGE));
@@ -107,32 +182,41 @@ export function ReportsPage() {
   }
 
   function handleDismiss(report: CaseReport) {
-    return run(async () => {
-      await dismissReport(authFetch, report.id);
-      return 'Denuncia descartada.';
-    });
+    return run(
+      async () => {
+        await dismissReport(authFetch, report.id);
+        return 'Denuncia descartada.';
+      },
+      (current) => withoutReport(current, report.id),
+    );
   }
 
   function handleResolve(reportCase: ReportCase, name: string) {
-    return run(async () => {
-      await resolveReportCase(authFetch, reportCase.reportedId);
-      return `El caso de ${name} quedó resuelto.`;
-    });
+    return run(
+      async () => {
+        await resolveReportCase(authFetch, reportCase.reportedId);
+        return `El caso de ${name} quedó resuelto.`;
+      },
+      (current) => withoutCase(current, reportCase.reportedId),
+    );
   }
 
   function handleSuspend(reportCase: ReportCase, account: AdminUser, reason: string) {
-    return run(async () => {
-      // D5: primero Identity; si la suspensión falla, el caso queda abierto.
-      // Si ya está suspendida (un intento anterior suspendió y falló al
-      // resolver), el reintento solo resuelve.
-      let updated = account;
-      if (account.status !== 'SUSPENDED') {
-        updated = await suspendUser(authFetch, account.id, reason);
-        setUsers((previous) => new Map(previous).set(updated.id, updated));
-      }
-      await resolveReportCase(authFetch, reportCase.reportedId);
-      return `La cuenta de ${updated.username} quedó suspendida y el caso, resuelto.`;
-    });
+    return run(
+      async () => {
+        // D5: primero Identity; si la suspensión falla, el caso queda abierto.
+        // Si ya está suspendida (un intento anterior suspendió y falló al
+        // resolver), el reintento solo resuelve.
+        let updated = account;
+        if (account.status !== 'SUSPENDED') {
+          updated = await suspendUser(authFetch, account.id, reason);
+          setUsers((previous) => new Map(previous).set(updated.id, updated));
+        }
+        await resolveReportCase(authFetch, reportCase.reportedId);
+        return `La cuenta de ${updated.username} quedó suspendida y el caso, resuelto.`;
+      },
+      (current) => withoutCase(current, reportCase.reportedId),
+    );
   }
 
   const disabled = busy || loading;
@@ -146,6 +230,18 @@ export function ReportsPage() {
 
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
+      {listError && (
+        <p role="alert" className="notice notice-error">
+          {listError.message}
+        </p>
+      )}
+      {listError?.retryable && (
+        <div className="form-actions">
+          <button type="button" className="button button-ghost" onClick={reload} disabled={loading}>
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {result === null && loading && <p className="muted">Cargando denuncias…</p>}
 
