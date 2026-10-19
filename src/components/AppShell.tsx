@@ -46,6 +46,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </NavLink>
               </li>
             )}
+            {isSuperAdmin && (
+              <li>
+                <NavLink to="/auditoria" className="nav-link">
+                  Auditoría
+                </NavLink>
+              </li>
+            )}
           </ul>
         </nav>
         <p className="role-badge">Rol: {session.claims.role}</p>
