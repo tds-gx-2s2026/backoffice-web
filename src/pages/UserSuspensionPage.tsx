@@ -15,12 +15,14 @@ const MAX_REASON_LENGTH = 500;
 
 const STATUS_LABELS: Record<AdminUser['status'], string> = {
   ACTIVE: 'Activa',
+  UNDER_REVIEW: 'En revisión',
   SUSPENDED: 'Bloqueada',
   DELETED: 'Eliminada',
 };
 
 const STATUS_TONES: Record<AdminUser['status'], 'ok' | 'warn' | 'danger'> = {
   ACTIVE: 'ok',
+  UNDER_REVIEW: 'warn',
   SUSPENDED: 'danger',
   DELETED: 'warn',
 };
