@@ -56,7 +56,7 @@ export function ReportCaseCard({
 
   const name = account?.username ?? reportCase.reportedId;
   const reporterLabel = reportCase.reporterCount === 1 ? 'denunciante' : 'denunciantes';
-  const showSuspend = account != null && canSuspend(actorRole, account.role);
+  const showSuspend = account != null && account.status !== 'SUSPENDED' && canSuspend(actorRole, account.role);
 
   function toggle() {
     if (!expanded) {
@@ -71,10 +71,14 @@ export function ReportCaseCard({
   }
 
   async function confirm() {
-    const done =
-      pending === 'suspend' && account
-        ? await onSuspend(reportCase, account, reason.trim())
-        : await onResolve(reportCase, name);
+    let done: boolean;
+    if (pending === 'suspend') {
+      // Sin la cuenta no hay a quién suspender; nunca se cae a resolver sin suspender.
+      if (!account) return;
+      done = await onSuspend(reportCase, account, reason.trim());
+    } else {
+      done = await onResolve(reportCase, name);
+    }
     if (done) {
       setPending(null);
     }

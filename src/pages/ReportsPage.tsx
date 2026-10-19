@@ -64,6 +64,7 @@ export function ReportsPage() {
     listReportCases(authFetch, page)
       .then((loaded) => {
         if (!active) return;
+        setError(null);
         // Si una acción vació la última página, se vuelve a la anterior.
         if (loaded.items.length === 0 && page > 0) {
           setPage(page - 1);
@@ -122,8 +123,13 @@ export function ReportsPage() {
   function handleSuspend(reportCase: ReportCase, account: AdminUser, reason: string) {
     return run(async () => {
       // D5: primero Identity; si la suspensión falla, el caso queda abierto.
-      const updated = await suspendUser(authFetch, account.id, reason);
-      setUsers((previous) => new Map(previous).set(updated.id, updated));
+      // Si ya está suspendida (un intento anterior suspendió y falló al
+      // resolver), el reintento solo resuelve.
+      let updated = account;
+      if (account.status !== 'SUSPENDED') {
+        updated = await suspendUser(authFetch, account.id, reason);
+        setUsers((previous) => new Map(previous).set(updated.id, updated));
+      }
       await resolveReportCase(authFetch, reportCase.reportedId);
       return `La cuenta de ${updated.username} quedó suspendida y el caso, resuelto.`;
     });

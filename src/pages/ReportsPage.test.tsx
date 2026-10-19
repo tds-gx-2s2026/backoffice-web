@@ -262,6 +262,47 @@ describe('ReportsPage', () => {
     expect(screen.getByRole('region', { name: /caso de @ana/i })).toBeInTheDocument();
   });
 
+  it('si suspender funcionó y resolver falló, reintentar solo resuelve', async () => {
+    vi.spyOn(reportsClient, 'listReportCases')
+      .mockResolvedValueOnce(pageOf([anaCase]))
+      .mockResolvedValueOnce(pageOf([]));
+    const suspend = vi
+      .spyOn(adminUsersClient, 'suspendUser')
+      .mockResolvedValue(makeUser(ANA_ID, '@ana', { status: 'SUSPENDED' }));
+    const resolve = vi
+      .spyOn(reportsClient, 'resolveReportCase')
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'))
+      .mockResolvedValueOnce();
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    const ana = await findCase('@ana');
+    await user.click(within(ana).getByRole('button', { name: /suspender cuenta/i }));
+    await user.click(within(ana).getByRole('button', { name: /confirmar suspensión/i }));
+    await screen.findByRole('alert');
+    expect(within(ana).getByText('Bloqueada')).toBeInTheDocument();
+
+    // La confirmación sigue abierta; la cuenta ya está suspendida, así que solo falta resolver.
+    await user.click(within(ana).getByRole('button', { name: /confirmar suspensión/i }));
+
+    expect(await screen.findByText('No hay denuncias pendientes.')).toBeInTheDocument();
+    expect(suspend).toHaveBeenCalledOnce();
+    expect(resolve).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('no ofrece Suspender sobre una cuenta ya suspendida', async () => {
+    vi.spyOn(reportsClient, 'listReportCases').mockResolvedValue(pageOf([anaCase]));
+    mockLookup({ [ANA_ID]: makeUser(ANA_ID, '@ana', { status: 'SUSPENDED' }) });
+    renderPage(makeSession('SUPERADMIN'));
+
+    const ana = await findCase('@ana');
+    expect(within(ana).getByText('Bloqueada')).toBeInTheDocument();
+    expect(within(ana).getByRole('button', { name: 'Resolver caso' })).toBeInTheDocument();
+    expect(within(ana).queryByRole('button', { name: /suspender cuenta/i })).not.toBeInTheDocument();
+  });
+
   it('un moderador no ve Suspender sobre un MODERATOR', async () => {
     vi.spyOn(reportsClient, 'listReportCases').mockResolvedValue(pageOf([anaCase]));
     mockLookup({ [ANA_ID]: makeUser(ANA_ID, '@ana', { role: 'MODERATOR' }) });
@@ -351,5 +392,24 @@ describe('ReportsPage', () => {
     expect(alert).toHaveTextContent(/no tenés permiso/i);
     expect(alert).toHaveTextContent('Rol no permitido');
     expect(screen.queryByText('No hay denuncias pendientes.')).not.toBeInTheDocument();
+  });
+
+  it('un error al listar se limpia cuando la página siguiente carga bien', async () => {
+    vi.spyOn(reportsClient, 'listReportCases')
+      .mockResolvedValueOnce(pageOf([betoCase], 0, true))
+      .mockRejectedValueOnce(new AdminApiError(503, 'Servicio no disponible'))
+      .mockResolvedValueOnce(pageOf([betoCase], 0, true));
+    mockLookup();
+    const user = userEvent.setup();
+    renderPage();
+
+    await findCase('@beto');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(await findCase('@beto')).toBeInTheDocument();
   });
 });
