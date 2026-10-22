@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
@@ -78,7 +78,7 @@ function renderPage() {
 }
 
 async function search(user: ReturnType<typeof userEvent.setup>, query: string) {
-  const input = screen.getByLabelText(/email o handle/i);
+  const input = screen.getByLabelText(/email, handle o id/i);
   await user.clear(input);
   await user.type(input, query);
   await user.click(screen.getByRole('button', { name: /^buscar$/i }));
@@ -164,7 +164,7 @@ describe('UsersPage', () => {
     await screen.findByRole('table');
 
     await search(user, 'ana');
-    await user.type(screen.getByLabelText(/email o handle/i), 'bel');
+    await user.type(screen.getByLabelText(/email, handle o id/i), 'bel');
     await user.click(screen.getByRole('button', { name: /siguiente/i }));
 
     expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: 'ana', page: 1 });
@@ -381,6 +381,128 @@ describe('UsersPage', () => {
 
     expect(confirm).toBeDisabled();
     expect(suspend).toHaveBeenCalledOnce();
+  });
+
+  // --- review de backoffice-web#15 ---
+
+  it('1. si dos detalles llegan fuera de orden, queda el último que se pidió', async () => {
+    searchUsers.mockResolvedValue(pageOf([summary, { ...summary, id: 'beto-id', username: '@beto' }]));
+    let resolveAna: (detail: AdminUserDetail) => void = () => {};
+    vi.spyOn(adminUsersClient, 'getUserDetail').mockImplementation((_fetch, id) =>
+      id === USER_ID
+        ? new Promise((resolve) => {
+            resolveAna = resolve;
+          })
+        : Promise.resolve({ ...activeUser, id: 'beto-id', username: '@beto' }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle de @ana' }));
+    await user.click(screen.getByRole('button', { name: 'Ver detalle de @beto' }));
+    const panel = await screen.findByRole('region', { name: /detalle de la cuenta/i });
+    resolveAna(activeUser);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(within(panel).getByRole('heading', { name: '@beto' })).toBeInTheDocument();
+  });
+
+  it('1. una búsqueda nueva descarta un detalle que todavía no llegó', async () => {
+    let resolveAna: (detail: AdminUserDetail) => void = () => {};
+    vi.spyOn(adminUsersClient, 'getUserDetail').mockReturnValue(
+      new Promise((resolve) => {
+        resolveAna = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Ver detalle de @ana' }));
+    await search(user, 'otra');
+    resolveAna(activeUser);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(screen.queryByRole('region', { name: /detalle de la cuenta/i })).not.toBeInTheDocument();
+  });
+
+  it('2. volver a abrir el detalle de la misma cuenta reinicia el panel', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const panel = await openDetail(user, activeUser);
+    await user.type(within(panel).getByLabelText(/motivo del bloqueo/i), 'Spam');
+    await user.click(within(panel).getByRole('button', { name: /bloquear usuario/i }));
+    expect(within(panel).getByRole('button', { name: /confirmar bloqueo/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ver detalle de @ana' }));
+
+    const reloaded = await screen.findByRole('region', { name: /detalle de la cuenta/i });
+    await waitFor(() =>
+      expect(within(reloaded).queryByRole('button', { name: /confirmar bloqueo/i })).not.toBeInTheDocument(),
+    );
+    expect(within(reloaded).getByLabelText(/motivo del bloqueo/i)).toHaveValue('');
+  });
+
+  it('3. un UUID pegado en el buscador se manda tal cual (Identity busca por id)', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('table');
+
+    await search(user, USER_ID);
+
+    expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: USER_ID, page: 0 });
+  });
+
+  it('4. una página que quedó fuera de rango lo dice y deja volver atrás', async () => {
+    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 0, totalElements: 21, totalPages: 2 }));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('table');
+
+    searchUsers.mockResolvedValueOnce(pageOf([], { page: 1, totalElements: 20, totalPages: 1 }));
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    expect(await screen.findByText(/esta página ya no tiene resultados/i)).toBeInTheDocument();
+    expect(screen.queryByText(/ninguna cuenta coincide/i)).not.toBeInTheDocument();
+    const previous = screen.getByRole('button', { name: /anterior/i });
+    expect(previous).toBeEnabled();
+    await user.click(previous);
+    expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: '', page: 0 });
+  });
+
+  it('5. un error al cambiar de página conserva la tabla y reintenta la misma página', async () => {
+    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 0, totalElements: 41, totalPages: 3 }));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('table');
+    await user.type(screen.getByLabelText(/email, handle o id/i), 'escribiendo');
+
+    searchUsers.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo conectar/i);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+
+    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 1, totalElements: 41, totalPages: 3 }));
+    await user.click(screen.getByRole('button', { name: /reintentar/i }));
+
+    expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: '', page: 1 });
+    expect(await screen.findByText(/página 2 de 3/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('6. mientras carga el detalle se avisa y no se puede volver a pedir', async () => {
+    const getUserDetail = vi.spyOn(adminUsersClient, 'getUserDetail').mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    renderPage();
+
+    const button = await screen.findByRole('button', { name: 'Ver detalle de @ana' });
+    await user.click(button);
+    await user.click(button);
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent(/cargando/i);
+    expect(getUserDetail).toHaveBeenCalledOnce();
   });
 
   // --- errores generales ---
