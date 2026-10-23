@@ -50,14 +50,14 @@ describe('DashboardPage', () => {
     );
   });
 
-  it.each(['MODERATOR', 'SUPERADMIN'] as const)('%s ve el acceso a Bloqueo de usuarios', (role) => {
+  it.each(['MODERATOR', 'SUPERADMIN'] as const)('%s ve el acceso a Usuarios', (role) => {
     renderDashboard({
       accessToken: 'a',
       refreshToken: 'r',
       claims: { sub: 'u1', role, sid: 's1' },
     });
 
-    expect(screen.getByRole('link', { name: /bloqueo de usuarios/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^usuarios$/i })).toHaveAttribute(
       'href',
       '/usuarios',
     );

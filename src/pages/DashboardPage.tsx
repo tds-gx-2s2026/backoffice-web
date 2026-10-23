@@ -25,7 +25,7 @@ export function DashboardPage() {
       ) : (
         <section className="card card-empty">
           <h2>Moderación de cuentas</h2>
-          <p className="muted">Desde Bloqueo de usuarios podés buscar una cuenta y bloquearla o reactivarla.</p>
+          <p className="muted">Desde Usuarios podés buscar cuentas, ver su actividad y bloquearlas o reactivarlas.</p>
         </section>
       )}
     </AppShell>

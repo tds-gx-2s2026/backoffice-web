@@ -6,7 +6,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { UserSuspensionPage } from './pages/UserSuspensionPage';
+import { UsersPage } from './pages/UsersPage';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
 function AppRoutes() {
@@ -25,7 +25,7 @@ function AppRoutes() {
         path="/usuarios"
         element={
           <ProtectedRoute>
-            <UserSuspensionPage />
+            <UsersPage />
           </ProtectedRoute>
         }
       />

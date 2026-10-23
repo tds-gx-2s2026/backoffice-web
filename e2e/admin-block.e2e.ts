@@ -2,6 +2,7 @@ import { expect, request as apiRequest, test, type APIRequestContext, type Page 
 
 /**
  * Bloqueo de usuarios por admin (udesa-x#54 / #165) contra el entorno desplegado.
+ * Desde #53 la cuenta se encuentra con el buscador de la pantalla Usuarios.
  *
  * Un admin bloquea desde el Backoffice a una cuenta víctima con una sesión
  * abierta, y se verifica que esa sesión muere en el acto (CA.2) y que la cuenta
@@ -115,15 +116,25 @@ test('un admin bloquea a un usuario: pierde la sesión en el acto y no puede vol
   const before = await request.get(`${IDENTITY}/users/me`, { headers: victimAuth });
   expect(before.status()).toBe(200);
 
-  // 2. El admin la bloquea desde el Backoffice, con motivo obligatorio (CA.1).
+  // 2. El admin la busca desde el Backoffice (#53) y la bloquea, con motivo obligatorio (CA.1).
   await adminLoginInUi(page);
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Bloqueo de usuarios' }).click();
-  await expect(page.getByRole('heading', { name: 'Bloqueo de usuarios' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Usuarios', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Usuarios', exact: true })).toBeVisible();
 
-  await page.getByLabel('ID, email o handle').fill(victim.identifier!);
-  await page.getByRole('button', { name: 'Buscar' }).click();
-  const card = page.getByRole('region', { name: 'Cuenta encontrada' });
+  // La búsqueda es parcial: entre los resultados se elige la fila de la víctima.
+  await page.getByLabel('Email, handle o ID').fill(victim.identifier!);
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const identifierPattern = new RegExp(victim.identifier!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const victimRow = page.getByRole('row').filter({ hasText: identifierPattern });
+  await expect(victimRow).toHaveCount(1);
+  await victimRow.getByRole('button', { name: /^Ver detalle de / }).click();
+
+  const card = page.getByRole('region', { name: 'Detalle de la cuenta' });
   await expect(card.getByText('Activa', { exact: true })).toBeVisible();
+  // CA.1 de #53: el detalle trae fecha de registro, seguidores y posts.
+  await expect(card.getByText('Fecha de registro')).toBeVisible();
+  await expect(card.getByText('Seguidores')).toBeVisible();
+  await expect(card.getByText('Posts', { exact: true })).toBeVisible();
 
   // Sin motivo el botón no se habilita.
   const blockButton = card.getByRole('button', { name: 'Bloquear usuario' });

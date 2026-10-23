@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </li>
             <li>
               <NavLink to="/usuarios" className="nav-link">
-                Bloqueo de usuarios
+                Usuarios
               </NavLink>
             </li>
             <li>
