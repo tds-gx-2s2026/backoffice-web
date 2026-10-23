@@ -11,8 +11,8 @@ navegación según rol y logout.
 
 `/usuarios` es el buscador de cuentas de
 [E.5 H4](https://github.com/tds-gx-2s2026/udesa-x/issues/53) (#161), para
-`MODERATOR` y `SUPERADMIN`. Busca en forma parcial por email o handle (sin
-texto lista todo), muestra los resultados en páginas de 20 y, al elegir una
+`MODERATOR` y `SUPERADMIN`. Busca en forma parcial por email o handle, o
+exacta por ID (sin texto lista todo), muestra los resultados en páginas de 20 y, al elegir una
 cuenta, abre su detalle: estado, fecha de registro, seguidores y posts. Si
 social o post no responden, ese contador dice "No disponible". Desde el
 detalle se bloquea o reactiva la cuenta (#54). Contrato y decisiones en la

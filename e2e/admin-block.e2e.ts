@@ -122,7 +122,7 @@ test('un admin bloquea a un usuario: pierde la sesión en el acto y no puede vol
   await expect(page.getByRole('heading', { name: 'Usuarios', exact: true })).toBeVisible();
 
   // La búsqueda es parcial: entre los resultados se elige la fila de la víctima.
-  await page.getByLabel('Email o handle').fill(victim.identifier!);
+  await page.getByLabel('Email, handle o ID').fill(victim.identifier!);
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   const identifierPattern = new RegExp(victim.identifier!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   const victimRow = page.getByRole('row').filter({ hasText: identifierPattern });

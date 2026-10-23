@@ -453,21 +453,24 @@ describe('UsersPage', () => {
     expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: USER_ID, page: 0 });
   });
 
-  it('4. una página que quedó fuera de rango lo dice y deja volver atrás', async () => {
-    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 0, totalElements: 21, totalPages: 2 }));
+  it('4. una página que quedó fuera de rango lo dice y Anterior lleva a la última que existe', async () => {
+    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 2, totalElements: 61, totalPages: 4 }));
     const user = userEvent.setup();
     renderPage();
     await screen.findByRole('table');
 
-    searchUsers.mockResolvedValueOnce(pageOf([], { page: 1, totalElements: 20, totalPages: 1 }));
+    // Mientras se paginaba se borraron cuentas: quedan 2 páginas y se pidió la 4.
+    searchUsers.mockResolvedValueOnce(pageOf([], { page: 3, totalElements: 21, totalPages: 2 }));
     await user.click(screen.getByRole('button', { name: /siguiente/i }));
 
     expect(await screen.findByText(/esta página ya no tiene resultados/i)).toBeInTheDocument();
     expect(screen.queryByText(/ninguna cuenta coincide/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/página \d+ de/i)).not.toBeInTheDocument();
+    expect(screen.getByText('21 usuarios')).toBeInTheDocument();
     const previous = screen.getByRole('button', { name: /anterior/i });
     expect(previous).toBeEnabled();
     await user.click(previous);
-    expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: '', page: 0 });
+    expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: '', page: 1 });
   });
 
   it('5. un error al cambiar de página conserva la tabla y reintenta la misma página', async () => {
@@ -488,6 +491,26 @@ describe('UsersPage', () => {
 
     expect(searchUsers).toHaveBeenLastCalledWith(expect.any(Function), { query: '', page: 1 });
     expect(await screen.findByText(/página 2 de 3/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('5. el error no queda en pantalla mientras se reintenta, y cambiar de página limpia el del detalle', async () => {
+    searchUsers.mockResolvedValueOnce(pageOf([summary], { page: 0, totalElements: 41, totalPages: 3 }));
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('table');
+
+    vi.spyOn(adminUsersClient, 'getUserDetail').mockRejectedValue(new AdminApiError(404, 'No existe'));
+    await user.click(screen.getByRole('button', { name: 'Ver detalle de @ana' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    searchUsers.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+    // Queda solo el error de la búsqueda: el del detalle se limpió al cambiar de página.
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo conectar/i);
+
+    searchUsers.mockReturnValueOnce(new Promise(() => {}));
+    await user.click(screen.getByRole('button', { name: /reintentar/i }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

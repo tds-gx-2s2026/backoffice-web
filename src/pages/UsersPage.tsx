@@ -85,6 +85,7 @@ export function UsersPage() {
   }
 
   function goToPage(page: number) {
+    setDetailError(null);
     setParams((current) => ({ ...current, page }));
   }
 
@@ -125,6 +126,8 @@ export function UsersPage() {
 
   const page = result?.page ?? 0;
   const totalPages = result?.totalPages ?? 0;
+  // La búsqueda tiene resultados, pero no en esta página (se borraron cuentas mientras se paginaba).
+  const outOfRange = !!result && result.totalElements > 0 && result.items.length === 0;
 
   return (
     <AppShell>
@@ -150,10 +153,11 @@ export function UsersPage() {
             Buscar
           </button>
         </form>
-        {search?.error && (
+        {/* Mientras se reintenta no queda el error de la vez anterior. */}
+        {search?.error && !loading && (
           <div role="alert" className="notice notice-error">
             <p>{search.error}</p>
-            <button type="button" className="button button-ghost" onClick={retry} disabled={loading}>
+            <button type="button" className="button button-ghost" onClick={retry}>
               Reintentar
             </button>
           </div>
@@ -162,10 +166,7 @@ export function UsersPage() {
 
         {result && result.totalElements === 0 && <p className="muted">Ninguna cuenta coincide con la búsqueda.</p>}
 
-        {/* La búsqueda tiene resultados, pero no en esta página (se borraron cuentas mientras se paginaba). */}
-        {result && result.totalElements > 0 && result.items.length === 0 && (
-          <p className="muted">Esta página ya no tiene resultados. Volvé a la anterior.</p>
-        )}
+        {outOfRange && <p className="muted">Esta página ya no tiene resultados. Volvé a la última.</p>}
 
         {result && result.items.length > 0 && (
           <div className="table-wrap">
@@ -213,13 +214,16 @@ export function UsersPage() {
             <button
               type="button"
               className="button button-ghost"
-              onClick={() => goToPage(page - 1)}
+              // Fuera de rango, la anterior también puede estar vacía: se salta a la última.
+              onClick={() => goToPage(outOfRange ? Math.max(totalPages - 1, 0) : page - 1)}
               disabled={loading || page === 0}
             >
               Anterior
             </button>
             <p className="muted">
-              Página {page + 1} de {Math.max(totalPages, page + 1)} · {result.totalElements} usuarios
+              {outOfRange
+                ? `${result.totalElements} usuarios`
+                : `Página ${page + 1} de ${totalPages} · ${result.totalElements} usuarios`}
             </p>
             <button
               type="button"

@@ -96,7 +96,7 @@ export interface AdminUserDetail extends AdminUser {
 }
 
 export interface SearchUsersParams {
-  /** Texto parcial sobre email o handle; vacío lista todas las cuentas. */
+  /** Texto parcial sobre email o handle, o un ID exacto; vacío lista todas las cuentas. */
   query: string;
   /** Página, empezando en 0. */
   page: number;
@@ -137,7 +137,7 @@ export function lookupUser(authFetch: AuthFetch, query: string): Promise<AdminUs
   return request(authFetch, `/lookup?q=${encodeURIComponent(query)}`);
 }
 
-/** Buscador del Backoffice (#53/#161): parcial por email o handle, páginas de 20. */
+/** Buscador del Backoffice (#53/#161): parcial por email o handle, o exacto por ID; páginas de 20. */
 export function searchUsers(authFetch: AuthFetch, { query, page }: SearchUsersParams): Promise<AdminUserPage> {
   const params = new URLSearchParams();
   const trimmed = query.trim();
