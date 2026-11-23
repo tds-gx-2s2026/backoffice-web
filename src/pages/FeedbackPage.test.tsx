@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -258,6 +258,64 @@ describe('FeedbackPage', () => {
     expect(list.mock.calls.map((call) => call[2])).toEqual([0, 1, 0]);
     expect(screen.getByText('Página 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+  });
+
+  it.each(['list-first', 'mutation-first'] as const)(
+    'no mezcla un resuelto de Todos en Bandeja cuando cambia el filtro (%s)', async (order) => {
+      let finishMutation!: (item: FeedbackItem) => void;
+      let finishOpen!: (page: FeedbackPageData) => void;
+      const mutation = new Promise<FeedbackItem>((resolve) => { finishMutation = resolve; });
+      const open = new Promise<FeedbackPageData>((resolve) => { finishOpen = resolve; });
+      const list = vi.spyOn(feedbackClient, 'listFeedback')
+        .mockResolvedValueOnce(pageOf([bug]))
+        .mockResolvedValueOnce(pageOf([bug]))
+        .mockReturnValueOnce(open)
+        .mockResolvedValue(pageOf([]));
+      vi.spyOn(feedbackClient, 'resolveFeedback').mockReturnValue(mutation);
+      renderPage();
+      await findReport('@ana');
+      await userEvent.click(screen.getByRole('button', { name: 'Todos' }));
+      const report = await findReport('@ana');
+      await userEvent.click(within(report).getByRole('button', { name: 'Marcar como resuelto' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Bandeja' }));
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+
+      if (order === 'list-first') {
+        await act(async () => { finishOpen(pageOf([bug])); });
+        expect(await findReport('@ana')).toBeInTheDocument();
+      }
+      await act(async () => { finishMutation({ ...bug, status: 'RESOLVED' }); });
+      await waitFor(() => expect(list).toHaveBeenCalledTimes(4));
+      expect(list).toHaveBeenLastCalledWith(expect.any(Function), 'OPEN', 0);
+      if (order === 'mutation-first') {
+        // La lista iniciada antes de la mutación ya no puede reinstalar datos viejos.
+        await act(async () => { finishOpen(pageOf([bug])); });
+      }
+      expect(await screen.findByText('No hay reportes pendientes en la bandeja.')).toBeInTheDocument();
+      expect(screen.queryByRole('article', { name: 'Reporte de @ana' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('al terminar una mutación recarga la página vigente, no la página capturada', async () => {
+    let finish!: (item: FeedbackItem) => void;
+    const mutation = new Promise<FeedbackItem>((resolve) => { finish = resolve; });
+    const list = vi.spyOn(feedbackClient, 'listFeedback')
+      .mockResolvedValueOnce(pageOf([bug], 0, 2))
+      .mockResolvedValueOnce(pageOf([bug], 0, 2))
+      .mockResolvedValueOnce(pageOf([idea], 1, 2))
+      .mockResolvedValue(pageOf([idea], 1, 2));
+    vi.spyOn(feedbackClient, 'resolveFeedback').mockReturnValue(mutation);
+    renderPage();
+    await findReport('@ana');
+    await userEvent.click(screen.getByRole('button', { name: 'Todos' }));
+    await userEvent.click(within(await findReport('@ana')).getByRole('button', { name: 'Marcar como resuelto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await findReport('@beto');
+    await act(async () => { finish({ ...bug, status: 'RESOLVED' }); });
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(4));
+    expect(list.mock.calls.map((call) => call[2])).toEqual([0, 0, 1, 1]);
+    expect(screen.getByText('Página 2')).toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Reporte de @ana' })).not.toBeInTheDocument();
   });
 
   it('no renderiza nada sin sesión', () => {

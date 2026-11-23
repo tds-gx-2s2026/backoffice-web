@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AdminApiError } from '../api/adminUsersClient';
 import { GatewayConfigError } from '../api/authClient';
 import {
@@ -58,6 +58,8 @@ function actionError(caught: unknown): string {
  */
 export function FeedbackPage() {
   const { session, authFetch } = useAuth();
+  // Invalidates mutation closures synchronously, including rapid navigation.
+  const viewVersion = useRef(0);
   const [filter, setFilter] = useState<FeedbackFilter>('OPEN');
   const [page, setPage] = useState(0);
   const [reloadKey, setReloadKey] = useState(0);
@@ -103,18 +105,25 @@ export function FeedbackPage() {
   }
 
   function reload() {
+    viewVersion.current += 1;
     setListError(null);
     setReloadKey((key) => key + 1);
   }
 
   function changeFilter(next: FeedbackFilter) {
     if (next === filter) return;
+    viewVersion.current += 1;
     setFilter(next);
     setPage(0);
     setResult(null);
     setError(null);
     setNotice(null);
     setListError(null);
+  }
+
+  function changePage(next: number) {
+    viewVersion.current += 1;
+    setPage(next);
   }
 
   /** Reemplaza el reporte en la página o, si ya no corresponde al filtro, lo saca. */
@@ -133,6 +142,7 @@ export function FeedbackPage() {
   }
 
   async function run(action: () => Promise<FeedbackItem>, done: string) {
+    const startedInView = viewVersion.current;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -140,7 +150,10 @@ export function FeedbackPage() {
       const updated = await action();
       setNotice(done);
       // Al salir un reporte de la bandeja se recarga para completar la página.
-      if (applyUpdate(updated)) reload();
+      // If navigation happened while awaiting the mutation, this closure's
+      // filter/page no longer describes result. Reload the current selection
+      // instead, invalidating any list request started before the mutation.
+      if (startedInView !== viewVersion.current || applyUpdate(updated)) reload();
     } catch (caught) {
       setError(actionError(caught));
       // Otro administrador lo cambió o ya no existe: se muestra el estado real.
@@ -223,7 +236,7 @@ export function FeedbackPage() {
           <button
             type="button"
             className="button button-ghost"
-            onClick={() => setPage(page - 1)}
+            onClick={() => changePage(page - 1)}
             disabled={loading || page === 0}
           >
             Anterior
@@ -232,7 +245,7 @@ export function FeedbackPage() {
           <button
             type="button"
             className="button button-ghost"
-            onClick={() => setPage(page + 1)}
+            onClick={() => changePage(page + 1)}
             disabled={loading || page + 1 >= result.totalPages}
           >
             Siguiente

@@ -237,6 +237,9 @@ ID), el dispositivo (iOS/Android y versión de la app, la metadata que define
   conserva (CA.3) y muestra el estado; de una cuenta eliminada solo queda el ID.
 - Si otro administrador ya lo resolvió, Identity responde `409`: la pantalla
   avisa y recarga.
+- Si se cambia de filtro o página mientras se marca/resuelve un reporte, al
+  terminar se recarga la selección vigente. La respuesta de la acción anterior
+  no puede mezclar un resuelto dentro de la bandeja ni restaurar una lista vieja.
 - **Necesita las rutas del Gateway** `GET <base>/api/identity/admin/feedback?status=OPEN|RESOLVED|ALL&page=`,
   `POST <base>/api/identity/admin/feedback/{id}/read` y
   `POST <base>/api/identity/admin/feedback/{id}/resolve`.
