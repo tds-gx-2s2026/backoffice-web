@@ -89,6 +89,14 @@ y `E2E_REPORTED_IDENTIFIER/PASSWORD` (es denunciada). Una misma pareja sólo pue
 denunciar una vez cada 24 h: si ya lo hizo, el test se saltea y hay que volver a
 correrlo al día siguiente. También se saltea si falta alguna variable.
 
+`e2e/feedback-inbox.e2e.ts` cubre la bandeja de feedback (udesa-x#61): la
+cuenta `E2E_USER_*` manda un reporte por API (`POST /api/identity/users/me/feedback`,
+#16) con un texto único y el admin, desde `/feedback`, lo marca como leído
+(sigue en la bandeja) y como resuelto (sale de la bandeja y aparece en
+"Resueltos"). Cada corrida deja un reporte resuelto en la base, porque el
+feedback no se borra. #16 admite dos reportes por hora por cuenta: si ya se
+usaron, el test se saltea.
+
 `e2e/audit-log.e2e.ts` cubre el log de auditoría (udesa-x#55): el admin
 bloquea y reactiva por API a la cuenta víctima con un motivo único, y se
 verifica en `/auditoria` que las dos filas más recientes son esa reactivación y
@@ -209,6 +217,32 @@ desglose de motivos y la fecha de la última denuncia. Spec:
   `POST <base>/api/social/admin/reports/{id}/dismiss` y
   `POST <base>/api/social/admin/reports/cases/{userId}/resolve`. Sin ellas la
   pantalla muestra el error del Gateway.
+
+## Feedback y reportes de error (#61/#178)
+
+`MODERATOR` y `SUPERADMIN` ven **Feedback** (`/feedback`) en la navegación. La
+pantalla es la bandeja de los reportes que los usuarios mandan desde Ajustes en
+la app (#16, guardados en identity-service), del más nuevo al más viejo y de a
+20 por página. Cada reporte muestra el estado, el texto, el usuario (handle e
+ID), el dispositivo (iOS/Android y versión de la app, la metadata que define
+#16) y la fecha de envío.
+
+1. **Marcar como leído** pasa un reporte `Nuevo` a `Leído`: sigue en la bandeja,
+   sin el borde de "nuevo".
+2. **Marcar como resuelto** lo saca de la bandeja principal. No se borra: se
+   consulta en el filtro **Resueltos** (o **Todos**). Un resuelto no se reabre.
+
+- **Identity ya devuelve el autor** (handle y estado de la cuenta), así que no
+  hay lookups extra. Si la cuenta se bloqueó o se eliminó el reporte se
+  conserva (CA.3) y muestra el estado; de una cuenta eliminada solo queda el ID.
+- Si otro administrador ya lo resolvió, Identity responde `409`: la pantalla
+  avisa y recarga.
+- Si se cambia de filtro o página mientras se marca/resuelve un reporte, al
+  terminar se recarga la selección vigente. La respuesta de la acción anterior
+  no puede mezclar un resuelto dentro de la bandeja ni restaurar una lista vieja.
+- **Necesita las rutas del Gateway** `GET <base>/api/identity/admin/feedback?status=OPEN|RESOLVED|ALL&page=`,
+  `POST <base>/api/identity/admin/feedback/{id}/read` y
+  `POST <base>/api/identity/admin/feedback/{id}/resolve`.
 
 ## Gateway (#202)
 

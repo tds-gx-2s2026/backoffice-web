@@ -455,6 +455,52 @@ a.nav-link.active {
   align-items: center;
 }
 
+/* ---------- Feedback ---------- */
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.feedback-card-new {
+  border-left: 3px solid var(--warn);
+}
+
+.feedback-date {
+  margin-left: auto;
+  font-size: 0.85rem;
+}
+
+.feedback-message {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feedback-meta {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.feedback-meta div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.feedback-meta dt {
+  min-width: 90px;
+  color: var(--muted);
+}
+
+.feedback-meta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ---------- Botones ---------- */
 
 .button {
@@ -564,6 +610,12 @@ a.nav-link.active {
 .status-danger {
   color: var(--danger);
   background: var(--danger-bg);
+}
+
+.status-muted {
+  color: var(--muted);
+  background: var(--canvas);
+  border: 1px solid var(--line);
 }
 
 /* ---------- Tabla ---------- */
