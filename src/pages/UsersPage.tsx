@@ -11,7 +11,7 @@ import { AppShell } from '../components/AppShell';
 import { UserAccountPanel } from '../components/UserAccountPanel';
 import { STATUS_LABELS, STATUS_TONES } from '../utils/accountStatus';
 import { adminErrorMessage } from '../utils/adminErrorMessage';
-import { formatShortDate } from '../utils/formatDate';
+import { formatDate, formatShortDate } from '../utils/formatDate';
 
 /** Mismo tope que valida Identity (largo máximo de un email). */
 const MAX_QUERY_LENGTH = 320;
@@ -177,6 +177,7 @@ export function UsersPage() {
                   <th>Email</th>
                   <th>Estado</th>
                   <th>Registro</th>
+                  <th>Última conexión</th>
                   <th>
                     <span className="visually-hidden">Acciones</span>
                   </th>
@@ -191,6 +192,8 @@ export function UsersPage() {
                       <span className={`status status-${STATUS_TONES[item.status]}`}>{STATUS_LABELS[item.status]}</span>
                     </td>
                     <td>{formatShortDate(item.createdAt)}</td>
+                    {/* Fecha y hora (#58): sirve para detectar cuentas inactivas o abandonadas. */}
+                    <td>{item.lastLoginAt ? formatDate(item.lastLoginAt) : <span className="muted">Nunca</span>}</td>
                     <td>
                       <button
                         type="button"

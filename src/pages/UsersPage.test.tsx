@@ -13,6 +13,7 @@ import {
 import { GatewayConfigError } from '../api/authClient';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
 import type { Session } from '../auth/useAuth';
+import { formatDate } from '../utils/formatDate';
 import { UsersPage } from './UsersPage';
 
 const session: Session = {
@@ -32,6 +33,7 @@ const summary: AdminUserSummary = {
   role: 'USER',
   status: 'ACTIVE',
   createdAt: '2026-08-13T15:04:05Z',
+  lastLoginAt: '2026-11-20T18:30:00Z',
 };
 
 const activeUser: AdminUserDetail = {
@@ -113,6 +115,25 @@ describe('UsersPage', () => {
     expect(within(row).getByText('ana@udesa.edu.ar')).toBeInTheDocument();
     expect(within(row).getByText('Activa')).toBeInTheDocument();
     expect(within(row).getByText('13/8/26')).toBeInTheDocument();
+  });
+
+  // --- última conexión (#58/#173) ---
+
+  it('CA.2 de #58: la tabla muestra la fecha y hora del último login de cada cuenta', async () => {
+    renderPage();
+
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Última conexión' })).toBeInTheDocument();
+    const row = within(table).getByRole('row', { name: /@ana/ });
+    expect(within(row).getByText(formatDate('2026-11-20T18:30:00Z'))).toBeInTheDocument();
+  });
+
+  it('una cuenta que nunca inició sesión dice "Nunca" en la última conexión', async () => {
+    searchUsers.mockResolvedValue(pageOf([{ ...summary, lastLoginAt: null }]));
+    renderPage();
+
+    const row = within(await screen.findByRole('table')).getByRole('row', { name: /@ana/ });
+    expect(within(row).getByText('Nunca')).toBeInTheDocument();
   });
 
   it('CA.2: busca con el texto recortado y vuelve a la primera página', async () => {

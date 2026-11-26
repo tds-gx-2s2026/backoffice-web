@@ -147,6 +147,7 @@ describe('searchUsers', () => {
         role: 'USER',
         status: 'ACTIVE',
         createdAt: '2026-08-13T15:04:05Z',
+        lastLoginAt: '2026-11-20T18:30:00Z',
       },
     ],
     page: 1,
