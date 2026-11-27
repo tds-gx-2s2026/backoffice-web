@@ -53,6 +53,7 @@ describe('AdminsPage', () => {
       backend(
         [
           admin({ email: 'activo@udesa.edu.ar' }),
+          admin({ email: 'suspendido@udesa.edu.ar', status: 'SUSPENDED' }),
           admin({ email: 'pendiente@udesa.edu.ar', mustChangePassword: true, temporaryPasswordExpiresAt: inOneDay }),
           admin({ email: 'vencido@udesa.edu.ar', mustChangePassword: true, temporaryPasswordExpiresAt: anHourAgo }),
         ],
@@ -63,6 +64,7 @@ describe('AdminsPage', () => {
     const row = (email: string) => screen.getByText(email).closest('tr')!;
     await screen.findByText('activo@udesa.edu.ar');
     expect(within(row('activo@udesa.edu.ar')).getByText('Activo')).toBeInTheDocument();
+    expect(within(row('suspendido@udesa.edu.ar')).getByText('Suspendido')).toBeInTheDocument();
     expect(within(row('activo@udesa.edu.ar')).queryByRole('button')).not.toBeInTheDocument();
     expect(within(row('pendiente@udesa.edu.ar')).getByText(/pendiente de primer ingreso/i)).toBeInTheDocument();
     expect(within(row('vencido@udesa.edu.ar')).getByText(/contraseña temporal vencida/i)).toBeInTheDocument();
@@ -99,6 +101,12 @@ describe('AdminsPage', () => {
     await waitFor(() => expect(screen.getAllByText('nuevo@udesa.edu.ar').length).toBeGreaterThan(0));
     expect(screen.getByRole('cell', { name: 'nuevo@udesa.edu.ar' })).toBeInTheDocument();
 
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    await user.click(screen.getByRole('button', { name: 'Copiar' }));
+    expect(writeText).toHaveBeenCalledWith('Temporal1234abcd');
+    expect(await screen.findByRole('button', { name: 'Copiada' })).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: /listo/i }));
     expect(screen.queryByText('Temporal1234abcd')).not.toBeInTheDocument();
   });
@@ -133,9 +141,84 @@ describe('AdminsPage', () => {
     expect(await screen.findByText('Otra5678temporal')).toBeInTheDocument();
   });
 
-  it('si la lista no carga lo avisa', async () => {
-    renderPage(vi.fn(async () => json(503, { error: 'Servicio de identidad no disponible' })));
+  it('muestra carga inicial y estado vacío cuando no hay administradores', async () => {
+    let resolveList!: (list: AdminAccount[]) => void;
+    const authFetch = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolveList = (list) => resolve(json(200, list));
+        }),
+    );
+    renderPage(authFetch);
+
+    expect(screen.getByText('Cargando administradores…')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    resolveList([]);
+    expect(await screen.findByText('Todavía no hay administradores registrados.')).toBeInTheDocument();
+    expect(screen.queryByText('Cargando administradores…')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('si la lista no carga ofrece Reintentar ante fallas transitorias', async () => {
+    let attempts = 0;
+    const authFetch = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return json(503, { error: 'Servicio de identidad no disponible' });
+      }
+      return json(200, [admin({ email: 'recuperado@udesa.edu.ar' })]);
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Servicio de identidad no disponible');
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('recuperado@udesa.edu.ar')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('403 al listar muestra mensaje legible en español sin botón Reintentar', async () => {
+    renderPage(vi.fn(async () => json(403, { error: 'Forbidden' })));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No tenés permiso para esta acción.');
+    expect(alert).not.toHaveTextContent('Forbidden');
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument();
+  });
+
+  it('traduce errores crudos en inglés al crear y conserva la tabla si falla regenerar contraseña', async () => {
+    const expired = admin({ email: 'vencido@udesa.edu.ar', mustChangePassword: true, temporaryPasswordExpiresAt: anHourAgo });
+    const authFetch = backend([expired], (url) => {
+      if (url.endsWith('/temporary-password')) {
+        return json(500, { error: 'NullPointerException at AdminController.java:42' });
+      }
+      return json(409, { error: 'Email already exists' });
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
+
+    await screen.findByText('vencido@udesa.edu.ar');
+
+    await user.type(screen.getByLabelText(/^email/i), 'ana@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/^usuario/i), '@ana_mod');
+    await user.type(screen.getByLabelText(/nombre visible/i), 'Ana');
+    await user.click(screen.getByRole('button', { name: /crear administrador/i }));
+
+    const alerts = await screen.findAllByRole('alert');
+    expect(alerts[0]).toHaveTextContent(
+      'La acción no se puede completar porque el estado cambió. Actualizá e intentá de nuevo.',
+    );
+    expect(alerts[0]).not.toHaveTextContent('Email already exists');
+
+    await user.click(screen.getByRole('button', { name: /generar nueva contraseña para vencido/i }));
+
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+    expect(screen.getAllByRole('alert')[1]).toHaveTextContent(
+      'El servidor no está disponible en este momento. Intentá de nuevo en unos minutos.',
+    );
+    expect(screen.getByRole('table')).toBeInTheDocument();
   });
 });

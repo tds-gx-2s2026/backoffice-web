@@ -8,9 +8,10 @@ import {
 } from '../api/adminUsersClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
+import { LoadErrorBanner } from '../components/LoadErrorBanner';
 import { UserAccountPanel } from '../components/UserAccountPanel';
 import { STATUS_LABELS, STATUS_TONES } from '../utils/accountStatus';
-import { adminErrorMessage } from '../utils/adminErrorMessage';
+import { adminErrorMessage, isRetryableError } from '../utils/adminErrorMessage';
 import { formatDate, formatShortDate } from '../utils/formatDate';
 
 /** Mismo tope que valida Identity (largo máximo de un email). */
@@ -19,7 +20,7 @@ const MAX_QUERY_LENGTH = 320;
 interface SearchState {
   params: SearchUsersParams;
   result: AdminUserPage | null;
-  error: string | null;
+  error: { message: string; retryable: boolean } | null;
 }
 
 /** El detalle abierto y un contador de cargas: cada carga reinicia el panel. */
@@ -58,7 +59,10 @@ export function UsersPage() {
           params,
           // Si falló un cambio de página de la misma búsqueda, la tabla anterior queda visible.
           result: current?.params.query === params.query ? current.result : null,
-          error: adminErrorMessage(caught, 'No se encontraron cuentas.'),
+          error: {
+            message: adminErrorMessage(caught, 'No se encontraron cuentas.'),
+            retryable: isRetryableError(caught),
+          },
         }));
       },
     );
@@ -155,18 +159,31 @@ export function UsersPage() {
         </form>
         {/* Mientras se reintenta no queda el error de la vez anterior. */}
         {search?.error && !loading && (
-          <div role="alert" className="notice notice-error">
-            <p>{search.error}</p>
-            <button type="button" className="button button-ghost" onClick={retry}>
-              Reintentar
-            </button>
-          </div>
+          <LoadErrorBanner
+            message={search.error.message}
+            retryable={search.error.retryable}
+            onRetry={retry}
+          />
         )}
         {detailError && <p role="alert" className="notice notice-error">{detailError}</p>}
 
-        {result && result.totalElements === 0 && <p className="muted">Ninguna cuenta coincide con la búsqueda.</p>}
+        {result === null && loading && (
+          <p className="state-loading muted" aria-busy="true">
+            Cargando cuentas…
+          </p>
+        )}
 
-        {outOfRange && <p className="muted">Esta página ya no tiene resultados. Volvé a la última.</p>}
+        {result && result.totalElements === 0 && (
+          <div className="empty-state">
+            <p className="muted">Ninguna cuenta coincide con la búsqueda.</p>
+          </div>
+        )}
+
+        {outOfRange && (
+          <div className="empty-state">
+            <p className="muted">Esta página ya no tiene resultados. Volvé a la última.</p>
+          </div>
+        )}
 
         {result && result.items.length > 0 && (
           <div className="table-wrap">
@@ -197,7 +214,7 @@ export function UsersPage() {
                     <td>
                       <button
                         type="button"
-                        className="button button-ghost"
+                        className="button button-ghost button-small"
                         aria-label={`Ver detalle de ${item.username}`}
                         onClick={() => void openDetail(item.id)}
                         disabled={loadingDetailId === item.id}

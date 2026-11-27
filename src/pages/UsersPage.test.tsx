@@ -106,6 +106,23 @@ describe('UsersPage', () => {
 
   // --- buscador y tabla (#53/#161) ---
 
+  it('muestra un indicador de carga inicial hasta recibir resultados', async () => {
+    let resolveSearch!: (page: AdminUserPage) => void;
+    searchUsers.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveSearch = resolve;
+      }),
+    );
+    renderPage();
+
+    expect(screen.getByText('Cargando cuentas…')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    resolveSearch(pageOf([summary]));
+    expect(await screen.findByRole('table')).toBeInTheDocument();
+    expect(screen.queryByText('Cargando cuentas…')).not.toBeInTheDocument();
+  });
+
   it('al entrar lista todas las cuentas desde la primera página', async () => {
     renderPage();
 
@@ -563,6 +580,16 @@ describe('UsersPage', () => {
     renderPage();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo conectar/i);
+  });
+
+  it('un 403 al buscar traduce un mensaje crudo y no ofrece Reintentar', async () => {
+    searchUsers.mockRejectedValue(new AdminApiError(403, 'Forbidden'));
+    renderPage();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('No tenés permiso para esta acción.');
+    expect(alert).not.toHaveTextContent('Forbidden');
+    expect(screen.queryByRole('button', { name: /reintentar/i })).not.toBeInTheDocument();
   });
 
   it('un error de configuración del Gateway se distingue de una caída', async () => {
