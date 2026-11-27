@@ -21,7 +21,7 @@ export function DashboardPage() {
       </header>
       {/* CA.2 de #57: solo SUPERADMIN ve la exportación. El backend igual la restringe. */}
       {isSuperAdmin ? (
-        <ExportUsersPanel accessToken={session.accessToken} />
+        <ExportUsersPanel />
       ) : (
         <section className="card card-empty">
           <h2>Moderación de cuentas</h2>

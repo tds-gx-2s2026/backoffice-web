@@ -1,5 +1,8 @@
+import { AdminApiError } from './apiError';
 import { identityBase } from './authClient';
 import type { AdminRole } from '../auth/jwt';
+
+export { AdminApiError };
 
 /** authFetch de useAuth: agrega el token y renueva la sesión ante un 401. */
 type AuthFetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -28,16 +31,6 @@ export interface NewAdmin {
   username: string;
   displayName: string;
   role: ManagedRole;
-}
-
-export class AdminApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'AdminApiError';
-    this.status = status;
-  }
 }
 
 async function parse<T>(response: Response, fallback: string): Promise<T> {

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { GatewayConfigError } from '../api/authClient';
 import { ExportUsersError, exportUsersCsv, type ExportableStatus } from '../api/adminUsersClient';
+import { useAuth } from '../auth/useAuth';
 import { downloadFile } from '../utils/downloadFile';
 
 // Mismo tope que valida Identity (largo máximo de un email).
@@ -23,7 +24,8 @@ function errorMessage(error: unknown): string {
  * SUPERADMIN, pero la autorización real la hacen el Gateway e Identity: si el
  * rol cambió, el 403 se explica en vez de fallar en silencio.
  */
-export function ExportUsersPanel({ accessToken }: { accessToken: string }) {
+export function ExportUsersPanel() {
+  const { authFetch } = useAuth();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<ExportableStatus | ''>('');
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export function ExportUsersPanel({ accessToken }: { accessToken: string }) {
     setLoading(true);
     setError(null);
     try {
-      const csv = await exportUsersCsv(accessToken, { query: query.trim(), status });
+      const csv = await exportUsersCsv(authFetch, { query: query.trim(), status });
       downloadFile(csv, 'usuarios.csv');
     } catch (caught) {
       setError(errorMessage(caught));

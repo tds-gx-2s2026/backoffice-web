@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GatewayConfigError } from '../api/authClient';
 import { ExportUsersError, exportUsersCsv } from '../api/adminUsersClient';
+import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
+import type { AuthContextValue, Session } from '../auth/useAuth';
 import { downloadFile } from '../utils/downloadFile';
 import { ExportUsersPanel } from './ExportUsersPanel';
 
@@ -15,6 +17,21 @@ vi.mock('../utils/downloadFile', () => ({ downloadFile: vi.fn() }));
 const exportMock = vi.mocked(exportUsersCsv);
 const downloadMock = vi.mocked(downloadFile);
 
+const session: Session = {
+  accessToken: 'access-jwt',
+  refreshToken: 'refresh-tok',
+  claims: { sub: 'u1', role: 'SUPERADMIN', sid: 's1' },
+};
+
+function renderPanel(authFetch: AuthContextValue['authFetch'] = vi.fn()) {
+  render(
+    <AuthContextTestProvider session={session} authFetch={authFetch}>
+      <ExportUsersPanel />
+    </AuthContextTestProvider>,
+  );
+  return authFetch;
+}
+
 describe('ExportUsersPanel', () => {
   beforeEach(() => {
     exportMock.mockReset();
@@ -25,17 +42,17 @@ describe('ExportUsersPanel', () => {
     vi.useRealTimers();
   });
 
-  it('descarga el CSV con los filtros elegidos', async () => {
+  it('descarga el CSV con authFetch y los filtros elegidos', async () => {
     const blob = new Blob(['"ID"\r\n'], { type: 'text/csv' });
     exportMock.mockResolvedValue(blob);
     const user = userEvent.setup();
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    const authFetch = renderPanel();
 
     await user.type(screen.getByLabelText(/email o handle/i), 'ana');
     await user.selectOptions(screen.getByLabelText(/estado/i), 'SUSPENDED');
     await user.click(screen.getByRole('button', { name: /descargar csv/i }));
 
-    expect(exportMock).toHaveBeenCalledWith('access-jwt', { query: 'ana', status: 'SUSPENDED' });
+    expect(exportMock).toHaveBeenCalledWith(authFetch, { query: 'ana', status: 'SUSPENDED' });
     expect(downloadMock).toHaveBeenCalledWith(blob, 'usuarios.csv');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -43,18 +60,18 @@ describe('ExportUsersPanel', () => {
   it('sin filtros exporta todas las cuentas activas y suspendidas', async () => {
     exportMock.mockResolvedValue(new Blob(['']));
     const user = userEvent.setup();
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    const authFetch = renderPanel();
 
     await user.click(screen.getByRole('button', { name: /descargar csv/i }));
 
-    expect(exportMock).toHaveBeenCalledWith('access-jwt', { query: '', status: '' });
+    expect(exportMock).toHaveBeenCalledWith(authFetch, { query: '', status: '' });
   });
 
   it('deshabilita el botón mientras genera el archivo', async () => {
     let resolve!: (blob: Blob) => void;
     exportMock.mockReturnValue(new Promise((r) => (resolve = r)));
     const user = userEvent.setup();
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    renderPanel();
 
     await user.click(screen.getByRole('button', { name: /descargar csv/i }));
 
@@ -73,7 +90,7 @@ describe('ExportUsersPanel', () => {
   ])('muestra un error claro y no descarga ante %s', async (error, message) => {
     exportMock.mockRejectedValue(error);
     const user = userEvent.setup();
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    renderPanel();
 
     await user.click(screen.getByRole('button', { name: /descargar csv/i }));
 
@@ -85,7 +102,7 @@ describe('ExportUsersPanel', () => {
   it('limpia el error anterior al reintentar con éxito', async () => {
     exportMock.mockRejectedValueOnce(new ExportUsersError(503, 'x')).mockResolvedValueOnce(new Blob(['']));
     const user = userEvent.setup();
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    renderPanel();
 
     await user.click(screen.getByRole('button', { name: /descargar csv/i }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
@@ -96,7 +113,7 @@ describe('ExportUsersPanel', () => {
   });
 
   it('limita el texto del filtro al máximo que acepta el backend', () => {
-    render(<ExportUsersPanel accessToken="access-jwt" />);
+    renderPanel();
 
     expect(screen.getByLabelText(/email o handle/i)).toHaveAttribute('maxLength', '320');
   });

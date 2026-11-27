@@ -47,23 +47,58 @@ describe('reportsClient', () => {
     });
   });
 
-  it('un error de FastAPI se propaga como AdminApiError con el detail', async () => {
-    const authFetch = vi.fn().mockResolvedValue(jsonResponse(409, { detail: 'Report already closed' }));
+  it('convierte detail en inglés o 422 de FastAPI en mensajes legibles en español', async () => {
+    const english = vi.fn().mockResolvedValue(jsonResponse(409, { detail: 'Report already closed' }));
+    const conflict = await dismissReport(english, 'r1').catch((e: unknown) => e);
+    expect(conflict).toBeInstanceOf(AdminApiError);
+    expect(conflict).toMatchObject({
+      status: 409,
+      message: 'La acción no se puede completar porque el estado cambió. Actualizá e intentá de nuevo.',
+    });
 
-    const error = await dismissReport(authFetch, 'r1').catch((e: unknown) => e);
+    const unprocessable = vi.fn().mockResolvedValue(
+      jsonResponse(422, {
+        detail: [
+          {
+            type: 'string_pattern_mismatch',
+            loc: ['body', 'reason'],
+            msg: "String should match pattern '^[a-z]+$'",
+          },
+        ],
+      }),
+    );
+    const validation = await resolveReportCase(unprocessable, 'u1').catch((e: unknown) => e);
+    expect(validation).toBeInstanceOf(AdminApiError);
+    expect(validation).toMatchObject({
+      status: 422,
+      message: 'Los datos enviados no son válidos. Revisá e intentá de nuevo.',
+    });
 
-    expect(error).toBeInstanceOf(AdminApiError);
-    expect(error).toMatchObject({ status: 409, message: 'Report already closed' });
+    const validationString = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(422, { detail: 'Value error, regex ^[a-z]+$' }));
+    await expect(resolveReportCase(validationString, 'u1')).rejects.toMatchObject({
+      status: 422,
+      message: 'Los datos enviados no son válidos. Revisá e intentá de nuevo.',
+    });
   });
 
-  it('prefiere error sobre detail y cae a un mensaje genérico sin cuerpo', async () => {
+  it('conserva mensajes del backend en español, prefiere error sobre detail y traduce sin cuerpo', async () => {
     const withError = vi.fn().mockResolvedValue(jsonResponse(403, { error: 'Prohibido', detail: 'x' }));
     await expect(listReportCases(withError, 0)).rejects.toMatchObject({ status: 403, message: 'Prohibido' });
+
+    const spanishDetail = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(409, { detail: 'La denuncia ya fue cerrada' }));
+    await expect(dismissReport(spanishDetail, 'r1')).rejects.toMatchObject({
+      status: 409,
+      message: 'La denuncia ya fue cerrada',
+    });
 
     const empty = vi.fn().mockResolvedValue(new Response('boom', { status: 500 }));
     await expect(resolveReportCase(empty, 'u1')).rejects.toMatchObject({
       status: 500,
-      message: 'No se pudo completar la acción',
+      message: 'El servidor no está disponible en este momento. Intentá de nuevo en unos minutos.',
     });
   });
 });
