@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { AdminApiError } from '../api/adminUsersClient';
-import { GatewayConfigError } from '../api/authClient';
 import {
   listFeedback,
   markFeedbackRead,
@@ -12,7 +11,8 @@ import {
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
 import { FeedbackCard } from '../components/FeedbackCard';
-import { adminErrorMessage } from '../utils/adminErrorMessage';
+import { LoadErrorBanner } from '../components/LoadErrorBanner';
+import { adminErrorMessage, isRetryableError } from '../utils/adminErrorMessage';
 
 const NOT_FOUND_MESSAGE = 'El reporte ya no existe.';
 const ALREADY_RESOLVED_MESSAGE = 'Otro administrador ya resolvió este reporte.';
@@ -36,10 +36,7 @@ interface LoadError {
 }
 
 function loadError(caught: unknown): LoadError {
-  const retryable =
-    !(caught instanceof GatewayConfigError) &&
-    !(caught instanceof AdminApiError && (caught.status === 401 || caught.status === 403));
-  return { message: adminErrorMessage(caught, NOT_FOUND_MESSAGE), retryable };
+  return { message: adminErrorMessage(caught, NOT_FOUND_MESSAGE), retryable: isRetryableError(caught) };
 }
 
 function actionError(caught: unknown): string {
@@ -201,19 +198,19 @@ export function FeedbackPage() {
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
       {listError && (
-        <p role="alert" className="notice notice-error">
-          {listError.message}
-        </p>
-      )}
-      {listError?.retryable && (
-        <div className="form-actions">
-          <button type="button" className="button button-ghost" onClick={reload} disabled={loading}>
-            Reintentar
-          </button>
-        </div>
+        <LoadErrorBanner
+          message={listError.message}
+          retryable={listError.retryable}
+          loading={loading}
+          onRetry={reload}
+        />
       )}
 
-      {result === null && loading && <p className="muted">Cargando reportes…</p>}
+      {result === null && loading && (
+        <p className="state-loading muted" aria-busy="true">
+          Cargando reportes…
+        </p>
+      )}
 
       {result !== null && result.items.length === 0 && (
         <section className="card card-empty">
@@ -232,7 +229,7 @@ export function FeedbackPage() {
       ))}
 
       {result !== null && (
-        <nav className="form-actions pagination" aria-label="Paginación">
+        <nav className="pager" aria-label="Paginación">
           <button
             type="button"
             className="button button-ghost"

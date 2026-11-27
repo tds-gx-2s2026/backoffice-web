@@ -1,3 +1,4 @@
+import { sanitizeApiErrorMessage } from '../utils/readableApiError';
 import { AdminApiError, type AuthFetch } from './adminUsersClient';
 import { resolveSocialBase } from './gatewayBase';
 
@@ -48,9 +49,11 @@ async function request(authFetch: AuthFetch, path: string, init: RequestInit = {
   const response = await authFetch(`${socialBase()}/admin/reports${path}`, init);
 
   if (!response.ok) {
-    // El Gateway responde `error`; FastAPI (social-service) responde `detail`.
-    const body: { error?: string; detail?: string } = await response.json().catch(() => ({}));
-    throw new AdminApiError(response.status, body.error ?? body.detail ?? 'No se pudo completar la acción');
+    // El Gateway responde `error`; FastAPI (social-service) responde `detail`
+    // (en un 422 puede ser un array de validación de Pydantic).
+    const body: { error?: unknown; detail?: unknown } = await response.json().catch(() => ({}));
+    const raw = body.error ?? (response.status === 422 ? undefined : body.detail);
+    throw new AdminApiError(response.status, sanitizeApiErrorMessage(response.status, raw));
   }
 
   return response;

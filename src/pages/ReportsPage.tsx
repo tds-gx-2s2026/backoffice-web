@@ -8,12 +8,11 @@ import {
   type ReportCase,
   type ReportCasePage,
 } from '../api/reportsClient';
-import { GatewayConfigError } from '../api/authClient';
-import { AdminApiError } from '../api/adminUsersClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
+import { LoadErrorBanner } from '../components/LoadErrorBanner';
 import { ReportCaseCard } from '../components/ReportCaseCard';
-import { adminErrorMessage } from '../utils/adminErrorMessage';
+import { adminErrorMessage, isRetryableError } from '../utils/adminErrorMessage';
 
 const NOT_FOUND_MESSAGE = 'La denuncia o la cuenta ya no existe. Puede que otro administrador ya la haya atendido.';
 
@@ -27,10 +26,7 @@ interface LoadError {
 }
 
 function loadError(caught: unknown): LoadError {
-  const retryable =
-    !(caught instanceof GatewayConfigError) &&
-    !(caught instanceof AdminApiError && (caught.status === 401 || caught.status === 403));
-  return { message: adminErrorMessage(caught, NOT_FOUND_MESSAGE), retryable };
+  return { message: adminErrorMessage(caught, NOT_FOUND_MESSAGE), retryable: isRetryableError(caught) };
 }
 
 /** Saca de la página el caso de una cuenta (resuelto o suspendido). */
@@ -231,19 +227,19 @@ export function ReportsPage() {
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {notice && <p role="status" className="notice">{notice}</p>}
       {listError && (
-        <p role="alert" className="notice notice-error">
-          {listError.message}
-        </p>
-      )}
-      {listError?.retryable && (
-        <div className="form-actions">
-          <button type="button" className="button button-ghost" onClick={reload} disabled={loading}>
-            Reintentar
-          </button>
-        </div>
+        <LoadErrorBanner
+          message={listError.message}
+          retryable={listError.retryable}
+          loading={loading}
+          onRetry={reload}
+        />
       )}
 
-      {result === null && loading && <p className="muted">Cargando denuncias…</p>}
+      {result === null && loading && (
+        <p className="state-loading muted" aria-busy="true">
+          Cargando denuncias…
+        </p>
+      )}
 
       {result !== null && result.items.length === 0 && (
         <section className="card card-empty">
@@ -268,7 +264,7 @@ export function ReportsPage() {
       ))}
 
       {result !== null && (
-        <nav className="form-actions pagination" aria-label="Paginación">
+        <nav className="pager" aria-label="Paginación">
           <button
             type="button"
             className="button button-ghost"

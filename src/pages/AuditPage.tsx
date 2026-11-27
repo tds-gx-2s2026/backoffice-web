@@ -3,6 +3,7 @@ import { AdminApiError, listAuditLogs, type AuditLogEntry, type AuditLogPage } f
 import { GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
+import { LoadErrorBanner } from '../components/LoadErrorBanner';
 
 const ACTION_LABELS = new Map<string, string>([
   ['BLOQUEO_USUARIO', 'Bloqueo de usuario'],
@@ -130,16 +131,24 @@ export function AuditPage() {
 
       <section className="card" aria-labelledby="audit-title">
         <h2 id="audit-title">Registro de acciones</h2>
-        {error && <p role="alert" className="notice notice-error">{error.message}</p>}
-        {error?.retryable && (
-          <div className="form-actions">
-            <button type="button" className="button button-ghost" onClick={() => goToPage(request.page)}>
-              Reintentar
-            </button>
+        {error && (
+          <LoadErrorBanner
+            message={error.message}
+            retryable={error.retryable}
+            loading={loading}
+            onRetry={() => goToPage(request.page)}
+          />
+        )}
+        {result === null && !error && (
+          <p className="state-loading muted" aria-busy="true">
+            Cargando registro…
+          </p>
+        )}
+        {result && result.totalElements === 0 && (
+          <div className="empty-state">
+            <p className="muted">Todavía no hay acciones registradas.</p>
           </div>
         )}
-        {result === null && !error && <p className="muted">Cargando…</p>}
-        {result && result.totalElements === 0 && <p className="muted">Todavía no hay acciones registradas.</p>}
         {result && result.totalElements > 0 && (
           <>
             <div className="table-wrap">
@@ -168,7 +177,7 @@ export function AuditPage() {
                         {entry.targetUserId ? (
                           <>
                             {entry.targetUsername && <span className="mono">{entry.targetUsername} </span>}
-                            <span className="mono muted">{entry.targetUserId}</span>
+                            <span className="mono muted cell-id">{entry.targetUserId}</span>
                           </>
                         ) : (
                           '—'
@@ -180,7 +189,7 @@ export function AuditPage() {
                 </tbody>
               </table>
             </div>
-            <nav className="form-actions" aria-label="Paginación">
+            <nav className="pager" aria-label="Paginación">
               <button
                 type="button"
                 className="button button-ghost"

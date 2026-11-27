@@ -227,7 +227,32 @@ describe('LoginPage', () => {
       </AuthContextTestProvider>,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent(/sesión expiró/i);
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+  });
+
+  it('si llega con estado de navegación también muestra el aviso', () => {
+    const { unmount } = render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { endReason: 'expired' } }]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+    unmount();
+
+    render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { endReason: 'suspended' } }]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu cuenta fue suspendida y se cerró la sesión.');
   });
 
   describe('primer ingreso con contraseña temporal (#50)', () => {

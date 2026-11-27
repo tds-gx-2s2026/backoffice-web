@@ -1,6 +1,9 @@
 import type { AdminRole } from '../auth/jwt';
 import type { AuthContextValue } from '../auth/useAuth';
+import { AdminApiError } from './apiError';
 import { identityBase } from './authClient';
+
+export { AdminApiError };
 
 export type ExportableStatus = 'ACTIVE' | 'SUSPENDED';
 
@@ -26,20 +29,19 @@ export class ExportUsersError extends Error {
  * Identity devuelven 403 a cualquier otro rol, así que el error se propaga con
  * su status para que la pantalla lo explique.
  */
-export async function exportUsersCsv(accessToken: string, filters: ExportUsersFilters): Promise<Blob> {
+export async function exportUsersCsv(authFetch: AuthFetch, filters: ExportUsersFilters): Promise<Blob> {
   const params = new URLSearchParams();
   const query = filters.query?.trim();
   if (query) params.set('q', query);
   if (filters.status) params.set('status', filters.status);
   const search = params.toString();
 
-  const response = await fetch(`${identityBase()}/admin/users/export${search ? `?${search}` : ''}`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
-  });
+  const response = await authFetch(`${identityBase()}/admin/users/export${search ? `?${search}` : ''}`);
 
   if (!response.ok) {
-    const body: { error?: string } = await response.json().catch(() => ({}));
-    throw new ExportUsersError(response.status, body.error ?? 'No se pudo exportar');
+    const body: { error?: unknown } = await response.json().catch(() => ({}));
+    const message = typeof body.error === 'string' ? body.error : 'No se pudo exportar';
+    throw new ExportUsersError(response.status, message);
   }
 
   return response.blob();
@@ -105,16 +107,6 @@ export interface SearchUsersParams {
   query: string;
   /** Página, empezando en 0. */
   page: number;
-}
-
-export class AdminApiError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = 'AdminApiError';
-    this.status = status;
-  }
 }
 
 /**

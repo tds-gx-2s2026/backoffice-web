@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  AdminApiError,
   createAdmin,
   listAdmins,
   regenerateTemporaryPassword,
@@ -10,11 +9,18 @@ import {
 } from '../api/adminsClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
+import { LoadErrorBanner } from '../components/LoadErrorBanner';
+import { adminErrorMessage, isRetryableError } from '../utils/adminErrorMessage';
 
 const ROLE_LABELS: Record<ManagedRole, string> = {
   MODERATOR: 'Moderador',
   SUPERADMIN: 'SuperAdmin',
 };
+
+interface LoadError {
+  message: string;
+  retryable: boolean;
+}
 
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' });
@@ -42,17 +48,13 @@ function statusTone(admin: AdminAccount): 'ok' | 'warn' | 'danger' {
   return admin.mustChangePassword ? 'warn' : 'ok';
 }
 
-function errorMessage(caught: unknown): string {
-  return caught instanceof AdminApiError
-    ? caught.message
-    : 'No se pudo conectar con el servidor. Intentá de nuevo.';
-}
-
 /** Alta de administradores y regeneración de contraseñas temporales (#50). Solo SUPERADMIN. */
 export function AdminsPage() {
   const { authFetch } = useAuth();
   const [admins, setAdmins] = useState<AdminAccount[] | null>(null);
-  const [listError, setListError] = useState<string | null>(null);
+  const [listError, setListError] = useState<LoadError | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -61,32 +63,46 @@ export function AdminsPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [credential, setCredential] = useState<TemporaryCredential | null>(null);
   const [copied, setCopied] = useState(false);
-  // Se incrementa para volver a pedir la lista después de un alta o regeneración.
+  // Se incrementa para volver a pedir la lista después de un alta, regeneración o reintento.
   const [listVersion, setListVersion] = useState(0);
+  const [loadedVersion, setLoadedVersion] = useState<number | null>(null);
+
+  const loading = loadedVersion !== listVersion;
 
   useEffect(() => {
     let active = true;
-    listAdmins(authFetch).then(
-      (list) => {
-        if (active) {
-          setAdmins(list);
-          setListError(null);
-        }
-      },
-      (caught: unknown) => {
-        if (active) {
-          setListError(errorMessage(caught));
-        }
-      },
-    );
+    listAdmins(authFetch)
+      .then((list) => {
+        if (!active) return;
+        setAdmins(list);
+        setListError(null);
+      })
+      .catch((caught: unknown) => {
+        if (!active) return;
+        // Si ya había tabla cargada, se conserva junto al aviso para reintentar.
+        setListError({
+          message: adminErrorMessage(caught, 'No se encontró la lista de administradores.'),
+          retryable: isRetryableError(caught),
+        });
+      })
+      .finally(() => {
+        if (active) setLoadedVersion(listVersion);
+      });
     return () => {
       active = false;
     };
   }, [authFetch, listVersion]);
 
+  function reload() {
+    setListError(null);
+    setActionError(null);
+    setListVersion((version) => version + 1);
+  }
+
   function showCredential(next: TemporaryCredential) {
     setCredential(next);
     setCopied(false);
+    setActionError(null);
     setListVersion((version) => version + 1);
   }
 
@@ -110,18 +126,21 @@ export function AdminsPage() {
       setDisplayName('');
       setRole('MODERATOR');
     } catch (caught) {
-      setFormError(errorMessage(caught));
+      setFormError(adminErrorMessage(caught, 'No se pudo crear el administrador.'));
     } finally {
       setSaving(false);
     }
   }
 
   async function handleRegenerate(admin: AdminAccount) {
-    setListError(null);
+    setActionError(null);
+    setRegeneratingId(admin.id);
     try {
       showCredential(await regenerateTemporaryPassword(authFetch, admin.id));
     } catch (caught) {
-      setListError(errorMessage(caught));
+      setActionError(adminErrorMessage(caught, 'El administrador ya no existe.'));
+    } finally {
+      setRegeneratingId(null);
     }
   }
 
@@ -147,7 +166,11 @@ export function AdminsPage() {
           <h2 id="credential-title">Contraseña temporal de {credential.admin.email}</h2>
           <p className="credential-row">
             <code className="credential-code">{credential.temporaryPassword}</code>
-            <button type="button" className="button button-ghost" onClick={() => void handleCopy(credential.temporaryPassword)}>
+            <button
+              type="button"
+              className="button button-ghost button-small"
+              onClick={() => void handleCopy(credential.temporaryPassword)}
+            >
               {copied ? 'Copiada' : 'Copiar'}
             </button>
           </p>
@@ -156,9 +179,11 @@ export function AdminsPage() {
             {formatDateTime(credential.temporaryPasswordExpiresAt)} y en su primer ingreso va a
             tener que cambiarla.
           </p>
-          <button type="button" className="button button-primary" onClick={() => setCredential(null)}>
-            Listo
-          </button>
+          <div className="form-actions">
+            <button type="button" className="button button-primary" onClick={() => setCredential(null)}>
+              Listo
+            </button>
+          </div>
         </section>
       )}
 
@@ -214,9 +239,26 @@ export function AdminsPage() {
 
       <section className="card" aria-labelledby="list-title">
         <h2 id="list-title">Administradores</h2>
-        {listError && <p role="alert" className="notice notice-error">{listError}</p>}
-        {admins === null && !listError && <p className="muted">Cargando…</p>}
-        {admins && (
+        {actionError && <p role="alert" className="notice notice-error">{actionError}</p>}
+        {listError && !loading && (
+          <LoadErrorBanner
+            message={listError.message}
+            retryable={listError.retryable}
+            loading={loading}
+            onRetry={reload}
+          />
+        )}
+        {admins === null && loading && (
+          <p className="state-loading muted" aria-busy="true">
+            Cargando administradores…
+          </p>
+        )}
+        {admins && admins.length === 0 && (
+          <div className="empty-state">
+            <p className="muted">Todavía no hay administradores registrados.</p>
+          </div>
+        )}
+        {admins && admins.length > 0 && (
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -249,9 +291,10 @@ export function AdminsPage() {
                           type="button"
                           className="button button-ghost button-small"
                           onClick={() => void handleRegenerate(admin)}
+                          disabled={regeneratingId === admin.id}
                           aria-label={`Generar nueva contraseña para ${admin.email}`}
                         >
-                          Generar nueva contraseña
+                          {regeneratingId === admin.id ? 'Generando…' : 'Generar nueva contraseña'}
                         </button>
                       )}
                     </td>

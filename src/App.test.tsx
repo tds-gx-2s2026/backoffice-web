@@ -86,7 +86,7 @@ describe('App', () => {
     expect(listAuditLogs).toHaveBeenCalledWith(expect.any(Function), 0);
   });
 
-  it('un MODERATOR no ve el link "Auditoría" y la ruta lo devuelve al inicio', async () => {
+  it('un MODERATOR no ve el link "Auditoría" y al entrar muestra 403 con vuelta al inicio', async () => {
     vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
       accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
       refreshToken: 'refresh-tok',
@@ -112,10 +112,65 @@ describe('App', () => {
       window.dispatchEvent(new PopStateEvent('popstate'));
     });
 
-    await waitFor(() => expect(window.location.pathname).toBe('/'));
-    expect(screen.getByRole('heading', { name: 'Inicio' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No tenés permisos para ver esta sección' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Auditoría' })).not.toBeInTheDocument();
     expect(listAuditLogs).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('link', { name: 'Volver al inicio' }));
+    expect(await screen.findByRole('heading', { name: 'Inicio' })).toBeInTheDocument();
+  });
+
+  it('si la sesión vence durante una petición redirige al login avisando que venció', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'SUPERADMIN', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    vi.spyOn(authClient, 'refreshTokens').mockRejectedValue(new authClient.SessionRefreshError(401));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 401 })));
+    const user = userEvent.setup();
+
+    render(<App initialPath="/login" />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'super@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await waitFor(() => expect(screen.getByText('Rol: SUPERADMIN')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Descargar CSV' }));
+
+    expect(await screen.findByRole('heading', { name: /ingreso de administradores/i })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+
+    vi.unstubAllGlobals();
+  });
+
+  it('con sesión activa, una ruta inexistente muestra "no encontrada" dentro del shell', async () => {
+    vi.spyOn(authClient, 'adminLogin').mockResolvedValue({
+      accessToken: fakeJwt({ sub: 'u1', role: 'MODERATOR', sid: 's1' }),
+      refreshToken: 'refresh-tok',
+      tokenType: 'Bearer',
+      expiresIn: 900,
+    });
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/login');
+
+    render(<App />);
+
+    await user.type(screen.getByLabelText(/email o usuario/i), 'mod@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/contraseña/i), 'Password123');
+    await user.click(screen.getByRole('button', { name: /ingresar/i }));
+    await screen.findByText('Rol: MODERATOR');
+
+    act(() => {
+      window.history.pushState(null, '', '/no-existe');
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+
+    expect(await screen.findByRole('heading', { name: 'Página no encontrada' })).toBeInTheDocument();
+    expect(screen.getByText('Rol: MODERATOR')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Volver al inicio' })).toHaveAttribute('href', '/');
   });
 
   it('una ruta inexistente muestra "no encontrada" en vez de una página en blanco', () => {
