@@ -31,6 +31,7 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: [self-hosted, tds]
+    timeout-minutes: 45
     env:
       BUCKET: tds-group-2-frontend
       PUBLIC_URL: https://tds-group-2.tds-linar.udesa.edu.ar
