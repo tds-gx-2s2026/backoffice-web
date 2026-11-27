@@ -4,6 +4,7 @@ import { GatewayConfigError } from '../api/authClient';
 import { useAuth } from '../auth/useAuth';
 import { AppShell } from '../components/AppShell';
 import { LoadErrorBanner } from '../components/LoadErrorBanner';
+import { formatDateTime } from '../utils/formatDate';
 
 const ACTION_LABELS = new Map<string, string>([
   ['BLOQUEO_USUARIO', 'Bloqueo de usuario'],
@@ -37,15 +38,6 @@ function detailText(entry: AuditLogEntry): string {
     return '—';
   }
   return entry.action === 'BLOQUEO_USUARIO' ? decodeEntities(entry.detail) : entry.detail;
-}
-
-/** Una fecha que no se puede interpretar se muestra tal cual, en vez de "Invalid Date". */
-function formatDateTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' });
 }
 
 interface LoadError {

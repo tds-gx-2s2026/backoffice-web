@@ -129,27 +129,39 @@ test('un admin bloquea a un usuario: pierde la sesión en el acto y no puede vol
   await expect(page.getByRole('heading', { name: 'Usuarios', exact: true })).toBeVisible();
 
   // La búsqueda es parcial: entre los resultados se elige la fila de la víctima.
+  // searchUsers recorta el texto, así que la respuesta se compara contra el recortado.
+  const query = victim.identifier!.trim();
   await page.getByLabel('Email, handle o ID').fill(victim.identifier!);
   // Se espera la respuesta de esta búsqueda, no la del listado inicial de la pantalla.
   const searchResponse = page.waitForResponse((candidate) => {
     const url = new URL(candidate.url());
-    return url.pathname.endsWith('/admin/users') && url.searchParams.get('q') === victim.identifier;
+    return url.pathname.endsWith('/admin/users') && url.searchParams.get('q') === query;
   });
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
   const found = (await (await searchResponse).json()) as { items: AdminUserSummary[] };
-  const identifierPattern = new RegExp(victim.identifier!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const victimRow = page.getByRole('row').filter({ hasText: identifierPattern });
+
+  // Match exacto (id, handle o email), para no agarrar otra cuenta tipo "victim2".
+  const normalize = (value: string) => value.replace(/^@/, '').toLowerCase();
+  const victimSummary = found.items.find(
+    (item) =>
+      item.id === query || normalize(item.username) === normalize(query) || normalize(item.email) === normalize(query),
+  );
+  expect(victimSummary, `la búsqueda de "${query}" no devolvió la cuenta víctima`).toBeDefined();
+  const victimRow = page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: victimSummary!.username, exact: true }) });
   await expect(victimRow).toHaveCount(1);
 
   // #58: el login del paso 1 actualizó la última conexión y la tabla la muestra.
   await expect(page.getByRole('columnheader', { name: 'Última conexión' })).toBeVisible();
-  const victimSummary = found.items.find(
-    (item) => identifierPattern.test(item.username) || identifierPattern.test(item.email),
-  );
-  expect(victimSummary?.lastLoginAt).toBeTruthy();
+  const lastLoginAt = victimSummary!.lastLoginAt;
+  expect(lastLoginAt).toBeTruthy();
   // Margen de un minuto por diferencia de reloj con el servidor.
-  expect(Date.parse(victimSummary!.lastLoginAt!)).toBeGreaterThanOrEqual(victimLoginStartedAt - 60_000);
-  await expect(victimRow.getByText('Nunca', { exact: true })).toHaveCount(0);
+  expect(Date.parse(lastLoginAt!)).toBeGreaterThanOrEqual(victimLoginStartedAt - 60_000);
+  // La celda muestra esa fecha (no "Nunca" ni "—").
+  const lastLoginCell = victimRow.locator(`time[datetime="${lastLoginAt}"]`);
+  await expect(lastLoginCell).toBeVisible();
+  await expect(lastLoginCell).toHaveText(/^\d{1,2}\/\d{1,2}\/\d{2,4}/);
   await victimRow.getByRole('button', { name: /^Ver detalle de / }).click();
 
   const card = page.getByRole('region', { name: 'Detalle de la cuenta' });

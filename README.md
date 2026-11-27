@@ -15,7 +15,8 @@ navegación según rol y logout.
 exacta por ID (sin texto lista todo), muestra los resultados en páginas de 20
 con fecha de registro y última conexión
 ([E.5 H9](https://github.com/tds-gx-2s2026/udesa-x/issues/58): fecha y hora del
-último login, o "Nunca") y, al elegir una
+último login; "Nunca" si la cuenta no inició sesión, o "—" si Identity no manda
+el dato) y, al elegir una
 cuenta, abre su detalle: estado, fecha de registro, seguidores y posts. Si
 social o post no responden, ese contador dice "No disponible". Desde el
 detalle se bloquea o reactiva la cuenta (#54). Contrato y decisiones en la
