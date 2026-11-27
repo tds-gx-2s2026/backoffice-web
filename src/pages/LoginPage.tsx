@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Navigate, useLocation, useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { AdminLoginError, GatewayConfigError, PASSWORD_CHANGE_REQUIRED } from '../api/authClient';
 import { InvalidAccessTokenError } from '../auth/jwt';
 import { useAuth, type SessionEndReason } from '../auth/useAuth';
@@ -11,16 +11,12 @@ const END_REASON_MESSAGES: Record<SessionEndReason, string> = {
   suspended: 'Tu cuenta fue suspendida y se cerró la sesión.',
 };
 
-function readLocationEndReason(state: unknown, searchParams: URLSearchParams): SessionEndReason | null {
+function readLocationEndReason(state: unknown): SessionEndReason | null {
   if (state && typeof state === 'object' && 'endReason' in state) {
     const candidate = (state as { endReason?: unknown }).endReason;
     if (candidate === 'expired' || candidate === 'suspended') {
       return candidate;
     }
-  }
-  const reason = searchParams.get('motivo');
-  if (reason === 'vencida' || searchParams.get('expired') === '1') {
-    return 'expired';
   }
   return null;
 }
@@ -32,7 +28,6 @@ function formatTime(iso: string): string {
 export function LoginPage() {
   const { session, endReason, login } = useAuth();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -125,7 +120,7 @@ export function LoginPage() {
   }
 
   const disabled = loading || locked;
-  const visibleEndReason = endReason ?? readLocationEndReason(location.state, searchParams);
+  const visibleEndReason = endReason ?? readLocationEndReason(location.state);
 
   return (
     <AuthLayout>
