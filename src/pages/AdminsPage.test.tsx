@@ -295,4 +295,43 @@ describe('AdminsPage', () => {
     expect(await screen.findByText(/pendiente de primer ingreso/i)).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
+
+  it('limpia el error de regeneración (actionError) cuando después sale bien un alta', async () => {
+    const expired = admin({
+      email: 'vencido@udesa.edu.ar',
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: anHourAgo,
+    });
+    const created = admin({
+      email: 'nuevo@udesa.edu.ar',
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: inOneDay,
+    });
+    const admins: AdminAccount[] = [expired];
+    const authFetch = backend(admins, (url) => {
+      if (url.endsWith('/temporary-password')) {
+        return json(409, { error: 'La cuenta ya cambió su contraseña' });
+      }
+      admins.push(created);
+      return json(201, {
+        admin: created,
+        temporaryPassword: 'Temporal1234abcd',
+        temporaryPasswordExpiresAt: inOneDay,
+      });
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
+
+    await user.click(await screen.findByRole('button', { name: /generar nueva contraseña para vencido/i }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('La cuenta ya cambió su contraseña');
+
+    await user.type(screen.getByLabelText(/^email/i), 'nuevo@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/^usuario/i), '@nuevo_mod');
+    await user.type(screen.getByLabelText(/nombre visible/i), 'Nuevo');
+    await user.click(screen.getByRole('button', { name: /crear administrador/i }));
+
+    expect(await screen.findByText('Temporal1234abcd')).toBeInTheDocument();
+    expect(screen.queryByText('La cuenta ya cambió su contraseña')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

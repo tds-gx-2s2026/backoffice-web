@@ -102,6 +102,7 @@ export function AdminsPage() {
   function showCredential(next: TemporaryCredential) {
     setCredential(next);
     setCopied(false);
+    setActionError(null);
     setListVersion((version) => version + 1);
   }
 
