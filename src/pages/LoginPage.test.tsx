@@ -227,7 +227,56 @@ describe('LoginPage', () => {
       </AuthContextTestProvider>,
     );
 
-    expect(screen.getByRole('status')).toHaveTextContent(/sesión expiró/i);
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+  });
+
+  it('si llega con estado de navegación o query param de sesión vencida también muestra el aviso', () => {
+    const { unmount } = render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { endReason: 'expired' } }]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+    unmount();
+
+    const suspendedRender = render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={[{ pathname: '/login', state: { endReason: 'suspended' } }]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu cuenta fue suspendida y se cerró la sesión.');
+    suspendedRender.unmount();
+
+    const queryExpired = render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={['/login?motivo=vencida']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
+    queryExpired.unmount();
+
+    render(
+      <AuthContextTestProvider session={null}>
+        <MemoryRouter initialEntries={['/login?expired=1']}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContextTestProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión venció. Volvé a ingresar.');
   });
 
   describe('primer ingreso con contraseña temporal (#50)', () => {
