@@ -221,4 +221,78 @@ describe('AdminsPage', () => {
     );
     expect(screen.getByRole('table')).toBeInTheDocument();
   });
+
+  it('si falla la relectura tras crear un admin conserva la tabla y ofrece Reintentar', async () => {
+    const existing = admin({
+      email: 'existente@udesa.edu.ar',
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: anHourAgo,
+    });
+    const created = admin({ email: 'nuevo@udesa.edu.ar', mustChangePassword: true, temporaryPasswordExpiresAt: inOneDay });
+    let listCalls = 0;
+    const authFetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return json(201, { admin: created, temporaryPassword: 'Temporal1234abcd', temporaryPasswordExpiresAt: inOneDay });
+      }
+      listCalls += 1;
+      if (listCalls === 1) return json(200, [existing]);
+      if (listCalls === 2) return json(503, { error: 'Servicio de identidad no disponible' });
+      return json(200, [existing, created]);
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
+
+    await screen.findByText('existente@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/^email/i), 'nuevo@udesa.edu.ar');
+    await user.type(screen.getByLabelText(/^usuario/i), '@nuevo_mod');
+    await user.type(screen.getByLabelText(/nombre visible/i), 'Nuevo');
+    await user.click(screen.getByRole('button', { name: /crear administrador/i }));
+
+    expect(await screen.findByText('Temporal1234abcd')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Servicio de identidad no disponible');
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'existente@udesa.edu.ar' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generar nueva contraseña para existente/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByRole('cell', { name: 'nuevo@udesa.edu.ar' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('si falla la relectura por red tras regenerar contraseña conserva la tabla y ofrece Reintentar', async () => {
+    const expired = admin({
+      email: 'vencido@udesa.edu.ar',
+      mustChangePassword: true,
+      temporaryPasswordExpiresAt: anHourAgo,
+    });
+    let listCalls = 0;
+    const authFetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        return json(200, {
+          admin: { ...expired, temporaryPasswordExpiresAt: inOneDay },
+          temporaryPassword: 'Otra5678temporal',
+          temporaryPasswordExpiresAt: inOneDay,
+        });
+      }
+      listCalls += 1;
+      if (listCalls === 1) return json(200, [expired]);
+      if (listCalls === 2) throw new TypeError('Failed to fetch');
+      return json(200, [{ ...expired, temporaryPasswordExpiresAt: inOneDay }]);
+    });
+    const user = userEvent.setup();
+    renderPage(authFetch);
+
+    await user.click(await screen.findByRole('button', { name: /generar nueva contraseña para vencido/i }));
+
+    expect(await screen.findByText('Otra5678temporal')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no se pudo conectar/i);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /generar nueva contraseña para vencido/i })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText(/pendiente de primer ingreso/i)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
 });

@@ -79,7 +79,7 @@ export function AdminsPage() {
       })
       .catch((caught: unknown) => {
         if (!active) return;
-        setAdmins(null);
+        // Si ya había tabla cargada, se conserva junto al aviso para reintentar.
         setListError({
           message: adminErrorMessage(caught, 'No se encontró la lista de administradores.'),
           retryable: isRetryableError(caught),
