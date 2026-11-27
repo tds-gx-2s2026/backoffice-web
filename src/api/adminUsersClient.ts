@@ -74,6 +74,11 @@ export interface AdminUserSummary {
   role: AdminRole;
   status: AccountStatus;
   createdAt: string;
+  /**
+   * Último login exitoso (#58/#172), ISO-8601. `null` si la cuenta nunca inició
+   * sesión desde que Identity empezó a registrarlo.
+   */
+  lastLoginAt: string | null;
 }
 
 /** Página numerada del buscador: espejo de `AdminUserSearchPage`. */

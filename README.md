@@ -12,7 +12,10 @@ navegación según rol y logout.
 `/usuarios` es el buscador de cuentas de
 [E.5 H4](https://github.com/tds-gx-2s2026/udesa-x/issues/53) (#161), para
 `MODERATOR` y `SUPERADMIN`. Busca en forma parcial por email o handle, o
-exacta por ID (sin texto lista todo), muestra los resultados en páginas de 20 y, al elegir una
+exacta por ID (sin texto lista todo), muestra los resultados en páginas de 20
+con fecha de registro y última conexión
+([E.5 H9](https://github.com/tds-gx-2s2026/udesa-x/issues/58): fecha y hora del
+último login, o "Nunca") y, al elegir una
 cuenta, abre su detalle: estado, fecha de registro, seguidores y posts. Si
 social o post no responden, ese contador dice "No disponible". Desde el
 detalle se bloquea o reactiva la cuenta (#54). Contrato y decisiones en la
@@ -74,7 +77,8 @@ desplegado (por defecto `https://tds-group-2.tds-linar.udesa.edu.ar`) y recorre:
 
 `e2e/admin-block.e2e.ts` cubre el bloqueo por admin (udesa-x#54): una cuenta
 víctima abre sesión, un admin la encuentra con el buscador de `/usuarios`,
-comprueba que el detalle muestra fecha de registro, seguidores y posts
+comprueba que su última conexión refleja ese login
+(udesa-x#58), que el detalle muestra fecha de registro, seguidores y posts
 (udesa-x#53), la bloquea con motivo, y se
 verifica que su access token pasa a 401, que el refresh y un login nuevo
 responden 403, y que la cuenta se puede reactivar. Usa una cuenta `USER`

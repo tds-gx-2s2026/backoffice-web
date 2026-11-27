@@ -38,6 +38,12 @@ interface AdminUser {
   status: 'ACTIVE' | 'SUSPENDED' | 'DELETED';
 }
 
+/** Fila del buscador: solo los campos que usa el test. */
+interface AdminUserSummary extends AdminUser {
+  email: string;
+  lastLoginAt: string | null;
+}
+
 test.skip(
   !admin.identifier || !admin.password || !victim.identifier || !victim.password,
   'Faltan E2E_ADMIN_* o E2E_VICTIM_*',
@@ -108,6 +114,7 @@ test('un admin bloquea a un usuario: pierde la sesión en el acto y no puede vol
   request,
 }) => {
   // 1. La víctima tiene una sesión abierta en la app y su token sirve.
+  const victimLoginStartedAt = Date.now();
   const victimLogin = await apiLogin(request, '/auth/login', victim.identifier!, victim.password!);
   expect(victimLogin.status()).toBe(200);
   const victimTokens = (await victimLogin.json()) as Tokens;
@@ -123,10 +130,26 @@ test('un admin bloquea a un usuario: pierde la sesión en el acto y no puede vol
 
   // La búsqueda es parcial: entre los resultados se elige la fila de la víctima.
   await page.getByLabel('Email, handle o ID').fill(victim.identifier!);
+  // Se espera la respuesta de esta búsqueda, no la del listado inicial de la pantalla.
+  const searchResponse = page.waitForResponse((candidate) => {
+    const url = new URL(candidate.url());
+    return url.pathname.endsWith('/admin/users') && url.searchParams.get('q') === victim.identifier;
+  });
   await page.getByRole('button', { name: 'Buscar', exact: true }).click();
+  const found = (await (await searchResponse).json()) as { items: AdminUserSummary[] };
   const identifierPattern = new RegExp(victim.identifier!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
   const victimRow = page.getByRole('row').filter({ hasText: identifierPattern });
   await expect(victimRow).toHaveCount(1);
+
+  // #58: el login del paso 1 actualizó la última conexión y la tabla la muestra.
+  await expect(page.getByRole('columnheader', { name: 'Última conexión' })).toBeVisible();
+  const victimSummary = found.items.find(
+    (item) => identifierPattern.test(item.username) || identifierPattern.test(item.email),
+  );
+  expect(victimSummary?.lastLoginAt).toBeTruthy();
+  // Margen de un minuto por diferencia de reloj con el servidor.
+  expect(Date.parse(victimSummary!.lastLoginAt!)).toBeGreaterThanOrEqual(victimLoginStartedAt - 60_000);
+  await expect(victimRow.getByText('Nunca', { exact: true })).toHaveCount(0);
   await victimRow.getByRole('button', { name: /^Ver detalle de / }).click();
 
   const card = page.getByRole('region', { name: 'Detalle de la cuenta' });
