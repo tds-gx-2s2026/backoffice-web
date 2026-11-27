@@ -137,6 +137,27 @@ describe('adminErrorMessage', () => {
       'confirmNewPassword: Las contraseñas no coinciden',
     );
   });
+
+  it('conserva @handles y emails con mayúsculas y guion bajo, pero sigue descartando códigos internos reales', () => {
+    const upperHandleConflict = 'El username ya está registrado: @JUAN_PEREZ';
+    expect(sanitizeApiErrorMessage(409, upperHandleConflict)).toBe(upperHandleConflict);
+
+    const upperEmailConflict = 'El email ya está registrado: JUAN_PEREZ@udesa.edu.ar';
+    expect(sanitizeApiErrorMessage(409, upperEmailConflict)).toBe(upperEmailConflict);
+
+    const upperHandleInSentence = 'La cuenta @JUAN_PEREZ ya está suspendida';
+    expect(sanitizeApiErrorMessage(409, upperHandleInSentence)).toBe(upperHandleInSentence);
+
+    expect(sanitizeApiErrorMessage(409, 'ERR_USERNAME_CONFLICT')).toBe(
+      'La acción no se puede completar porque el estado cambió. Actualizá e intentá de nuevo.',
+    );
+    expect(sanitizeApiErrorMessage(409, 'ERR_CONFLICT: El usuario ya existe')).toBe(
+      'La acción no se puede completar porque el estado cambió. Actualizá e intentá de nuevo.',
+    );
+    expect(sanitizeApiErrorMessage(500, 'El error fue ERR_INTERNAL_SERVER')).toBe(
+      'El servidor no está disponible en este momento. Intentá de nuevo en unos minutos.',
+    );
+  });
 });
 
 describe('isRetryableError', () => {

@@ -56,9 +56,10 @@ function stripHandles(text: string): string {
   return text.replace(HANDLE_PATTERN, ' ');
 }
 
-function textForLanguageCheck(text: string): string {
+function textForErrorChecks(text: string): string {
   // Las validaciones en español de Identity repiten el valor ingresado (o el
-  // campo/parámetro) detrás de ": "; ese valor no debe contar para el idioma.
+  // campo/parámetro) detrás de ": "; ese valor no debe contar para el idioma
+  // ni para los patrones técnicos (por ejemplo un username @JUAN_PEREZ).
   const colonMatch = /:\s+/.exec(text);
   if (colonMatch && colonMatch.index > 0) {
     const prefix = stripHandles(text.slice(0, colonMatch.index));
@@ -81,14 +82,14 @@ export function extractSpanishMessage(raw: unknown): string | null {
   if (!text || GENERIC_CLIENT_FALLBACKS.has(text)) {
     return null;
   }
-  if (TECHNICAL_PATTERNS.some((pattern) => pattern.test(text))) {
+  const checkText = textForErrorChecks(text);
+  if (TECHNICAL_PATTERNS.some((pattern) => pattern.test(checkText))) {
     return null;
   }
-  const languageText = textForLanguageCheck(text);
-  if (ENGLISH_TEXT_PATTERN.test(languageText)) {
+  if (ENGLISH_TEXT_PATTERN.test(checkText)) {
     return null;
   }
-  if (!SPANISH_MARKER_PATTERN.test(languageText)) {
+  if (!SPANISH_MARKER_PATTERN.test(checkText)) {
     return null;
   }
   return text;
