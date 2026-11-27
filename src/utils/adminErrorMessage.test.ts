@@ -95,6 +95,48 @@ describe('adminErrorMessage', () => {
     expect(sanitizeApiErrorMessage(423, null)).toBe('La cuenta está bloqueada temporalmente. Intentá más tarde.');
     expect(sanitizeApiErrorMessage(418, undefined)).toBe('No se pudo completar la acción. Intentá de nuevo.');
   });
+
+  it('conserva validaciones en español de Identity que repiten el valor ingresado o un @handle', () => {
+    const invalidUsername =
+      'El username debe comenzar con @, tener entre 4 y 15 caracteres y usar solo letras, números o guiones bajos: @user!';
+    expect(sanitizeApiErrorMessage(400, invalidUsername)).toBe(invalidUsername);
+
+    const invalidSpacedUsername =
+      'El username debe comenzar con @, tener entre 4 y 15 caracteres y usar solo letras, números o guiones bajos: @not found';
+    expect(sanitizeApiErrorMessage(400, invalidSpacedUsername)).toBe(invalidSpacedUsername);
+
+    const invalidEmail = 'El formato del email no es válido: user@invalid';
+    expect(sanitizeApiErrorMessage(400, invalidEmail)).toBe(invalidEmail);
+
+    const disallowedDomain = 'El email debe pertenecer a un dominio autorizado: internal.udesa.edu.ar';
+    expect(sanitizeApiErrorMessage(400, disallowedDomain)).toBe(disallowedDomain);
+
+    const missingField = 'El campo obligatorio no puede estar vacío: account';
+    expect(sanitizeApiErrorMessage(400, missingField)).toBe(missingField);
+
+    const typeMismatch = 'Parámetro inválido: user';
+    expect(sanitizeApiErrorMessage(400, typeMismatch)).toBe(typeMismatch);
+
+    const handleInSentence = 'La cuenta @user ya está suspendida';
+    expect(sanitizeApiErrorMessage(409, handleInSentence)).toBe(handleInSentence);
+  });
+
+  it('sigue descartando mensajes en inglés aunque incluyan campo o @handle', () => {
+    expect(sanitizeApiErrorMessage(400, 'email: must not be blank')).toBe(
+      'Los datos enviados no son válidos. Revisá e intentá de nuevo.',
+    );
+    expect(sanitizeApiErrorMessage(400, 'user: must not be null')).toBe(
+      'Los datos enviados no son válidos. Revisá e intentá de nuevo.',
+    );
+    expect(sanitizeApiErrorMessage(404, 'User @ana not found')).toBe('No se encontró el recurso solicitado.');
+    expect(sanitizeApiErrorMessage(404, '@el not found')).toBe('No se encontró el recurso solicitado.');
+    expect(sanitizeApiErrorMessage(400, '@user')).toBe(
+      'Los datos enviados no son válidos. Revisá e intentá de nuevo.',
+    );
+    expect(sanitizeApiErrorMessage(400, 'confirmNewPassword: Las contraseñas no coinciden')).toBe(
+      'confirmNewPassword: Las contraseñas no coinciden',
+    );
+  });
 });
 
 describe('isRetryableError', () => {

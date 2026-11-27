@@ -50,6 +50,25 @@ export function statusErrorMessage(status: number, notFoundMessage?: string): st
   return FALLBACK_ERROR_MESSAGE;
 }
 
+const HANDLE_PATTERN = /@\S+/g;
+
+function stripHandles(text: string): string {
+  return text.replace(HANDLE_PATTERN, ' ');
+}
+
+function textForLanguageCheck(text: string): string {
+  // Las validaciones en español de Identity repiten el valor ingresado (o el
+  // campo/parámetro) detrás de ": "; ese valor no debe contar para el idioma.
+  const colonMatch = /:\s+/.exec(text);
+  if (colonMatch && colonMatch.index > 0) {
+    const prefix = stripHandles(text.slice(0, colonMatch.index));
+    if (SPANISH_MARKER_PATTERN.test(prefix) && !ENGLISH_TEXT_PATTERN.test(prefix)) {
+      return prefix;
+    }
+  }
+  return stripHandles(text);
+}
+
 /**
  * Conserva mensajes legibles en español del backend y descarta textos crudos
  * en inglés, regex, stack traces, códigos internos o valores no textuales.
@@ -65,10 +84,11 @@ export function extractSpanishMessage(raw: unknown): string | null {
   if (TECHNICAL_PATTERNS.some((pattern) => pattern.test(text))) {
     return null;
   }
-  if (ENGLISH_TEXT_PATTERN.test(text)) {
+  const languageText = textForLanguageCheck(text);
+  if (ENGLISH_TEXT_PATTERN.test(languageText)) {
     return null;
   }
-  if (!SPANISH_MARKER_PATTERN.test(text)) {
+  if (!SPANISH_MARKER_PATTERN.test(languageText)) {
     return null;
   }
   return text;
