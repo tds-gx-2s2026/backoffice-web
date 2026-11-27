@@ -2,10 +2,12 @@
 
 [![Cobertura de lines](https://github.com/tds-gx-2s2026/backoffice-web/raw/badges/coverage.svg)](https://github.com/tds-gx-2s2026/backoffice-web/actions/workflows/ci.yml)
 
-Frontend del backoffice de administradores/moderadores (React + Vite + TypeScript).
-Cubre la parte FRONT de [E.5 H2] Inicio de sesión como Administrador
-([#158](https://github.com/tds-gx-2s2026/udesa-x/issues/158)): login,
-navegación según rol y logout.
+Frontend del backoffice de administradores y moderadores (React + Vite + TypeScript):
+login con navegación según rol ([#158](https://github.com/tds-gx-2s2026/udesa-x/issues/158)),
+búsqueda y detalle de usuarios, bloqueo, denuncias, auditoría, exportación a CSV, feedback
+y alta de administradores. Cada pantalla tiene su sección abajo.
+
+Las reglas para trabajar en el repo están en [AGENTS.md](AGENTS.md).
 
 ## Pantalla Usuarios
 
