@@ -78,9 +78,10 @@ export interface AdminUserSummary {
   createdAt: string;
   /**
    * Último login exitoso (#58/#172), ISO-8601. `null` si la cuenta nunca inició
-   * sesión desde que Identity empezó a registrarlo.
+   * sesión desde que Identity empezó a registrarlo. Falta (`undefined`) si
+   * Identity todavía no tiene #172 desplegado: no es lo mismo que "nunca".
    */
-  lastLoginAt: string | null;
+  lastLoginAt?: string | null;
 }
 
 /** Página numerada del buscador: espejo de `AdminUserSearchPage`. */

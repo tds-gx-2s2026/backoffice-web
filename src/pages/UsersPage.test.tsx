@@ -13,7 +13,7 @@ import {
 import { GatewayConfigError } from '../api/authClient';
 import { AuthContextTestProvider } from '../auth/AuthContextTestProvider';
 import type { Session } from '../auth/useAuth';
-import { formatDate } from '../utils/formatDate';
+import { formatDateTime } from '../utils/formatDate';
 import { UsersPage } from './UsersPage';
 
 const session: Session = {
@@ -142,7 +142,7 @@ describe('UsersPage', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByRole('columnheader', { name: 'Última conexión' })).toBeInTheDocument();
     const row = within(table).getByRole('row', { name: /@ana/ });
-    expect(within(row).getByText(formatDate('2026-11-20T18:30:00Z'))).toBeInTheDocument();
+    expect(within(row).getByText(formatDateTime('2026-11-20T18:30:00Z'))).toBeInTheDocument();
   });
 
   it('una cuenta que nunca inició sesión dice "Nunca" en la última conexión', async () => {
@@ -151,6 +151,25 @@ describe('UsersPage', () => {
 
     const row = within(await screen.findByRole('table')).getByRole('row', { name: /@ana/ });
     expect(within(row).getByText('Nunca')).toBeInTheDocument();
+  });
+
+  it('si Identity no manda lastLoginAt (anterior a #172) muestra "—" y no "Nunca"', async () => {
+    const withoutLastLogin: AdminUserSummary = { ...summary };
+    delete withoutLastLogin.lastLoginAt;
+    searchUsers.mockResolvedValue(pageOf([withoutLastLogin]));
+    renderPage();
+
+    const row = within(await screen.findByRole('table')).getByRole('row', { name: /@ana/ });
+    expect(within(row).getByText('—')).toBeInTheDocument();
+    expect(within(row).queryByText('Nunca')).not.toBeInTheDocument();
+  });
+
+  it('una última conexión que no se puede interpretar se muestra tal cual', async () => {
+    searchUsers.mockResolvedValue(pageOf([{ ...summary, lastLoginAt: 'no-es-fecha' }]));
+    renderPage();
+
+    const row = within(await screen.findByRole('table')).getByRole('row', { name: /@ana/ });
+    expect(within(row).getByText('no-es-fecha')).toBeInTheDocument();
   });
 
   it('CA.2: busca con el texto recortado y vuelve a la primera página', async () => {

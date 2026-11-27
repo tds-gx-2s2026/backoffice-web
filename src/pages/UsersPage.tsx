@@ -12,7 +12,7 @@ import { LoadErrorBanner } from '../components/LoadErrorBanner';
 import { UserAccountPanel } from '../components/UserAccountPanel';
 import { STATUS_LABELS, STATUS_TONES } from '../utils/accountStatus';
 import { adminErrorMessage, isRetryableError } from '../utils/adminErrorMessage';
-import { formatDate, formatShortDate } from '../utils/formatDate';
+import { formatDateTime, formatShortDate } from '../utils/formatDate';
 
 /** Mismo tope que valida Identity (largo máximo de un email). */
 const MAX_QUERY_LENGTH = 320;
@@ -34,6 +34,24 @@ interface Selection {
  * handle, o exacta por ID, y la hace Identity (#160); con el texto vacío lista
  * todas las cuentas. El detalle conserva las acciones de bloqueo de #54/#165.
  */
+/**
+ * `null`: Identity registra logins y esta cuenta no tuvo ninguno. `undefined`:
+ * el campo no vino (un Identity anterior a #172), así que no se sabe.
+ */
+function LastLogin({ value }: { value: string | null | undefined }) {
+  if (value === null) {
+    return <span className="muted">Nunca</span>;
+  }
+  if (value === undefined) {
+    return (
+      <span className="muted" title="Sin dato">
+        —
+      </span>
+    );
+  }
+  return <time dateTime={value}>{formatDateTime(value)}</time>;
+}
+
 export function UsersPage() {
   const { session, authFetch } = useAuth();
   const [query, setQuery] = useState('');
@@ -210,7 +228,9 @@ export function UsersPage() {
                     </td>
                     <td>{formatShortDate(item.createdAt)}</td>
                     {/* Fecha y hora (#58): sirve para detectar cuentas inactivas o abandonadas. */}
-                    <td>{item.lastLoginAt ? formatDate(item.lastLoginAt) : <span className="muted">Nunca</span>}</td>
+                    <td>
+                      <LastLogin value={item.lastLoginAt} />
+                    </td>
                     <td>
                       <button
                         type="button"
